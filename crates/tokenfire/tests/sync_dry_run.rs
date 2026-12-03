@@ -1,13 +1,14 @@
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 
 use chrono::{DateTime, Days, Local, TimeZone};
 use tokenfire::config::Config;
 use tokenfire::paths::Paths;
-use tokenfire::sync::{collect_and_render, SyncError, SyncLock};
+use tokenfire::sync::{collect_and_render, resolve_login, SyncError, SyncLock};
 use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
 use tokenfire_core::render::mascot::{Mascot, MascotKind};
-use tokenfire_core::render::{Look, Mode};
+use tokenfire_core::render::{Look, Mode, Sky};
 
 const CLAUDE_LOG: &str = r#"{"type":"assistant","timestamp":"2026-11-20T10:00:00Z","message":{"id":"msg_SECRET","model":"claude-opus-5-5","content":[{"type":"text","text":"SECRET_PROMPT"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}
 "#;
@@ -55,6 +56,26 @@ impl Env {
         self.dir.path().to_str().unwrap()
     }
 
+    fn cli(&self) -> Command {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_tokenfire"));
+        cmd.env("TOKENFIRE_HOME", &self.paths.home)
+            .env("CLAUDE_CONFIG_DIR", &self.paths.claude_dir)
+            .env("CODEX_HOME", &self.paths.codex_dir)
+            .env("GH_CONFIG_DIR", self.dir.path().join("gh"))
+            .env_remove("GH_TOKEN")
+            .env_remove("GITHUB_TOKEN")
+            .env_remove("GH_ENTERPRISE_TOKEN")
+            .env_remove("GITHUB_ENTERPRISE_TOKEN");
+        cmd
+    }
+
+    fn config_with_login(&self) -> Config {
+        let mut cfg = Config::load_or_init(&self.paths).unwrap();
+        cfg.github_login = Some("tokenfire".into());
+        cfg.save(&self.paths).unwrap();
+        cfg
+    }
+
     fn run(&self) -> Result<(tokenfire::sync::Rendered, tokenfire::sync::SyncReport), SyncError> {
         let cfg = Config::load_or_init(&self.paths).unwrap();
         collect_and_render(&self.paths, &cfg, now())
@@ -71,18 +92,116 @@ fn write(path: &std::path::Path, text: &str) {
 }
 
 fn now() -> DateTime<Local> {
-    Local.with_ymd_and_hms(2026, 12, 2, 12, 0, 0).unwrap()
+    Local.with_ymd_and_hms(2026, 12, 2, 13, 0, 0).unwrap()
+}
+
+#[test]
+fn resolve_login_prefers_cached() {
+    let env = Env::new();
+    let mut cfg = Config::load_or_init(&env.paths).unwrap();
+    cfg.github_login = Some("a".into());
+    let login = resolve_login(&mut cfg, || panic!("저장한 로그인을 써야 한다"));
+    assert_eq!(login.as_deref(), Some("a"));
+}
+
+#[test]
+fn resolve_login_fetches_and_saves() {
+    let env = Env::new();
+    let mut cfg = Config::load_or_init(&env.paths).unwrap();
+    let login = resolve_login(&mut cfg, || Some("b".into()));
+    assert_eq!(login.as_deref(), Some("b"));
+    assert_eq!(cfg.github_login.as_deref(), Some("b"));
+}
+
+#[test]
+fn dry_run_without_gh_has_no_signature() {
+    let env = Env::new();
+    let out = env.dir.path().join("out");
+    let result = env
+        .cli()
+        .args(["sync", "--dry-run", "--out"])
+        .arg(&out)
+        .env("PATH", env.dir.path())
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    let svgs = fs::read_dir(&out)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"));
+    assert_eq!(
+        svgs.inspect(|path| {
+            let svg = fs::read_to_string(path).unwrap();
+            assert!(!svg.contains(r#"id="signature""#), "{path:?}");
+        })
+        .count(),
+        16,
+    );
+    assert_eq!(Config::load_or_init(&env.paths).unwrap().github_login, None);
+}
+
+#[test]
+fn dry_run_writes_dynamic_files() {
+    let env = Env::new();
+    let out = render_to_disk(&env);
+    for theme in Theme::ALL {
+        let svg = fs::read_to_string(out.join(format!("{}-dynamic.svg", theme.slug()))).unwrap();
+        assert!(svg.contains(r#"id="signature""#), "{}", theme.slug());
+        let light = fs::read_to_string(out.join(format!("{}-light.svg", theme.slug()))).unwrap();
+        assert!(svg == light, "{}", theme.slug());
+    }
+    let profile: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("profile.json")).unwrap()).unwrap();
+    assert_eq!(profile["sky"], "day");
+}
+
+#[test]
+fn dynamic_upgrade_notice_for_older_direct_syncs_with_a_public_gist() {
+    let cases = [
+        (true, false, None, true),
+        (true, false, Some("1.0.0"), true),
+        (true, false, Some("1.1.0-rc.1"), true),
+        (true, false, Some("1.1.0"), false),
+        (true, false, Some("1.10.0"), false),
+        (true, true, None, false),
+        (false, false, None, false),
+    ];
+    for (public_gist, scheduled, version, notice) in cases {
+        let env = Env::new();
+        let mut cfg = env.config_with_login();
+        cfg.public_gist_id = public_gist.then(|| "public-id".into());
+        cfg.last_version = version.map(str::to_owned);
+        cfg.save(&env.paths).unwrap();
+
+        let mut cli = env.cli();
+        cli.args(["sync", "--dry-run"]);
+        if scheduled {
+            cli.arg("--non-interactive");
+        }
+        let result = cli.output().unwrap();
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(
+            String::from_utf8(result.stdout)
+                .unwrap()
+                .lines()
+                .any(|line| line == "다이나믹 배지 4장이 공개 gist에 추가로 올라갑니다."),
+            notice,
+            "{public_gist}, {scheduled}, {version:?}",
+        );
+        if notice {
+            cfg.last_version = Some(env!("CARGO_PKG_VERSION").into());
+        }
+        assert_eq!(Config::load_or_init(&env.paths).unwrap(), cfg);
+    }
 }
 
 #[test]
 fn plain_output_has_no_escape() {
     let env = Env::new();
     fs::write(env.paths.claude_dir.join("stats-cache.json"), "{").unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_tokenfire"))
+    let output = env
+        .cli()
         .args(["sync", "--dry-run"])
-        .env("TOKENFIRE_HOME", &env.paths.home)
-        .env("CLAUDE_CONFIG_DIR", &env.paths.claude_dir)
-        .env("CODEX_HOME", &env.paths.codex_dir)
         .env("TERM", "xterm-256color")
         .env("COLORTERM", "truecolor")
         .env_remove("NO_COLOR")
@@ -212,7 +331,7 @@ fn outputs_are_written_while_the_lock_is_held() {
     let out = env.dir.path().join("out");
     tokenfire::sync::write_outputs(&lock, &out, &rendered).unwrap();
     let body = tokenfire::gist::gist_body("tokenfire badge", true, &rendered.public_files);
-    assert_eq!(body["files"].as_object().unwrap().len(), 13);
+    assert_eq!(body["files"].as_object().unwrap().len(), 17);
     for (name, contents) in &rendered.public_files {
         assert_eq!(body["files"][name]["content"], contents.as_str());
         assert_eq!(&fs::read_to_string(out.join(name)).unwrap(), contents);
@@ -234,6 +353,7 @@ fn outputs_are_written_while_the_lock_is_held() {
 #[test]
 fn run_sync_writes_files_under_a_single_lock() {
     let env = Env::new();
+    env.config_with_login();
     let out = env.dir.path().join("out2");
     let opts = tokenfire::sync::SyncOptions {
         dry_run: true,
@@ -248,6 +368,7 @@ fn run_sync_writes_files_under_a_single_lock() {
 }
 
 fn render_to_disk(env: &Env) -> PathBuf {
+    env.config_with_login();
     let out = env.dir.path().join("out");
     let opts = tokenfire::sync::SyncOptions {
         dry_run: true,
@@ -267,16 +388,20 @@ fn assert_themes(out: &std::path::Path, total: u64, daily: Vec<u64>, streak: u32
         streak,
         start,
         daily,
-        login: None,
+        login: Some("tokenfire".into()),
     };
     let mascot = Mascot::builtin(MascotKind::Tochi);
     for theme in Theme::ALL {
-        for (mode, suffix) in [(Mode::Light, "light"), (Mode::Dark, "dark")] {
+        for (look, suffix) in [
+            (Look::plain(Mode::Light), "light"),
+            (Look::plain(Mode::Dark), "dark"),
+            (Look::dynamic(Sky::at_hour(13)), "dynamic"),
+        ] {
             let file = format!("{}-{suffix}.svg", theme.slug());
             let actual =
                 fs::read_to_string(out.join(&file)).unwrap_or_else(|e| panic!("{file}: {e}"));
             assert!(
-                actual == render_badge(theme, Look::plain(mode), &data, mascot),
+                actual == render_badge(theme, look, &data, mascot),
                 "{file} differs"
             );
         }
@@ -298,17 +423,21 @@ fn empty_dry_run_writes_all_themes_aliases_and_profile() {
         files,
         [
             "achievement-card-dark.svg",
+            "achievement-card-dynamic.svg",
             "achievement-card-light.svg",
             "badge-dark.svg",
             "badge-light.svg",
             "card-dark.svg",
             "card-light.svg",
             "compact-dark.svg",
+            "compact-dynamic.svg",
             "compact-light.svg",
             "kiln-gauge-dark.svg",
+            "kiln-gauge-dynamic.svg",
             "kiln-gauge-light.svg",
             "profile.json",
             "scene-card-dark.svg",
+            "scene-card-dynamic.svg",
             "scene-card-light.svg",
         ]
     );

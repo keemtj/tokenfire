@@ -37,6 +37,11 @@ impl Fixture {
             .env("TOKENFIRE_HOME", &self.paths.home)
             .env("CLAUDE_CONFIG_DIR", &self.paths.claude_dir)
             .env("CODEX_HOME", &self.paths.codex_dir)
+            .env("GH_CONFIG_DIR", self.paths.home.join("gh"))
+            .env_remove("GH_TOKEN")
+            .env_remove("GITHUB_TOKEN")
+            .env_remove("GH_ENTERPRISE_TOKEN")
+            .env_remove("GITHUB_ENTERPRISE_TOKEN")
             .output()
             .unwrap()
     }
@@ -47,12 +52,22 @@ impl Fixture {
 }
 
 #[test]
+fn old_config_loads() {
+    let env = Fixture::new();
+    let cfg = Config::load_or_init(&env.paths).unwrap();
+    assert_eq!(cfg.github_login, None);
+    assert_eq!(cfg.last_version, None);
+}
+
+#[test]
 fn legacy_config_defaults_to_tochi_and_preserves_existing_fields() {
     let env = Fixture::new();
     let cfg = Config::load_or_init(&env.paths).unwrap();
     cfg.save(&env.paths).unwrap();
     let mut expected: Value = serde_json::from_str(LEGACY_CONFIG).unwrap();
     expected["mascot"] = json!("tochi");
+    expected["github_login"] = Value::Null;
+    expected["last_version"] = Value::Null;
     assert_eq!(env.config_json(), expected);
 }
 
@@ -67,6 +82,8 @@ fn mascot_command_saves_burnie_without_changing_other_settings() {
     );
     let mut expected: Value = serde_json::from_str(LEGACY_CONFIG).unwrap();
     expected["mascot"] = json!("burnie");
+    expected["github_login"] = Value::Null;
+    expected["last_version"] = Value::Null;
     assert_eq!(env.config_json(), expected);
 
     let out = env.paths.home.join("dry-run");

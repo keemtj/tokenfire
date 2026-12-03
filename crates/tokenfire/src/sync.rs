@@ -6,7 +6,7 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::PathBuf;
 
-use chrono::{DateTime, Days, Local, NaiveDate, Utc};
+use chrono::{DateTime, Days, Local, NaiveDate, Timelike, Utc};
 use tokenfire_core::cache::MessageCache;
 use tokenfire_core::collect::claude::{claude_log_files, parse_claude_file};
 use tokenfire_core::collect::codex::{codex_log_files, parse_codex_file};
@@ -15,7 +15,7 @@ use tokenfire_core::ledger::{all_time, build_days, daily_totals, DeviceLedger};
 use tokenfire_core::level::level_for;
 use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
 use tokenfire_core::render::mascot::Mascot;
-use tokenfire_core::render::{format_commas, Mode};
+use tokenfire_core::render::{format_commas, Look, Mode, Sky};
 use tokenfire_core::stats::{parse_daily_model_tokens, parse_stats_snapshot, StatsError};
 use tokenfire_core::PARSER_VERSION;
 
@@ -228,16 +228,23 @@ fn run(
     };
     ledger.save(&ledger_path)?;
 
-    let data = badge_data(&ledger, now.date_naive(), &stats_daily);
+    let data = badge_data(
+        &ledger,
+        now.date_naive(),
+        &stats_daily,
+        cfg.github_login.clone(),
+    );
     let mascot = Mascot::builtin(cfg.mascot);
     let level = level_for(data.total);
     let stage_name = mascot.stage_name(level);
+    let sky = Sky::at_hour(now.hour());
     let profile = serde_json::json!({
         "mascot": cfg.mascot,
         "level": level,
         "stage_name": stage_name,
         "total_tokens": data.total,
         "updated_at": now_utc.to_rfc3339(),
+        "sky": sky.name(),
     });
     let mut public_files = BTreeMap::new();
     for theme in Theme::ALL {
@@ -247,12 +254,16 @@ fn run(
             _ => None,
         };
         for (mode, suffix) in [(Mode::Light, "light"), (Mode::Dark, "dark")] {
-            let svg = render_badge(theme, tokenfire_core::render::Look::plain(mode), &data, mascot);
+            let svg = render_badge(theme, Look::plain(mode), &data, mascot);
             if let Some(alias) = alias {
                 public_files.insert(format!("{alias}-{suffix}.svg"), svg.clone());
             }
             public_files.insert(format!("{}-{suffix}.svg", theme.slug()), svg);
         }
+        public_files.insert(
+            format!("{}-dynamic.svg", theme.slug()),
+            render_badge(theme, Look::dynamic(sky), &data, mascot),
+        );
     }
     public_files.insert(
         "profile.json".into(),
@@ -277,6 +288,7 @@ fn badge_data(
     ledger: &DeviceLedger,
     today: NaiveDate,
     stats_daily: &BTreeMap<NaiveDate, BTreeMap<String, u64>>,
+    login: Option<String>,
 ) -> BadgeData {
     let start = today - Days::new((BADGE_DAYS - 1) as u64);
     let mut daily = daily_totals(ledger, today, BADGE_DAYS);
@@ -298,7 +310,7 @@ fn badge_data(
         streak,
         start,
         daily,
-        login: None,
+        login,
     }
 }
 
@@ -393,6 +405,44 @@ pub fn log_end_line<E: fmt::Display>(now: DateTime<Local>, result: Result<(), E>
     }
 }
 
+/// 저장한 로그인 이름을 우선 쓰고, 처음 찾았으면 설정에 담는다.
+pub fn resolve_login(cfg: &mut Config, fetch: impl FnOnce() -> Option<String>) -> Option<String> {
+    if cfg.github_login.is_none() {
+        cfg.github_login = fetch();
+    }
+    cfg.github_login.clone()
+}
+
+fn supports_dynamic_badges(version: &str) -> bool {
+    let version = version.split('+').next().unwrap_or_default();
+    let (core, prerelease) = version.split_once('-').unwrap_or((version, ""));
+    let mut parts = core.split('.').map(str::parse::<u64>);
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(Ok(major)), Some(Ok(minor)), Some(Ok(patch))) => {
+            let number = (major, minor, patch);
+            number > (1, 1, 0) || (number == (1, 1, 0) && prerelease.is_empty())
+        }
+        _ => false,
+    }
+}
+
+struct GistSession {
+    client: GistClient,
+    login: Result<String, GistError>,
+}
+
+impl GistSession {
+    fn connect() -> Result<Self, GistError> {
+        let client = GistClient::new(token_from_gh()?);
+        let login = client.login();
+        Ok(Self { client, login })
+    }
+}
+
+fn gist_error(error: GistError) -> SyncError {
+    SyncError::Gist(error.to_string())
+}
+
 fn run_sync_inner(
     paths: &Paths,
     opts: &SyncOptions,
@@ -400,17 +450,40 @@ fn run_sync_inner(
     stderr: &Ui,
 ) -> Result<(), SyncError> {
     let lock = SyncLock::acquire(paths)?;
-    let cfg = Config::load_or_init(paths)?;
-    let (rendered, report) = collect_locked(&lock, paths, &cfg, opts.now)?;
+    let mut cfg = Config::load_or_init(paths)?;
+    let mut gist = None;
+    let previous_login = cfg.github_login.clone();
+    resolve_login(&mut cfg, || {
+        let session = gist.insert(GistSession::connect()).as_ref().ok()?;
+        session.login.as_ref().ok().cloned()
+    });
+    let show_dynamic_notice = !opts.non_interactive
+        && cfg.public_gist_id.is_some()
+        && !cfg
+            .last_version
+            .as_deref()
+            .is_some_and(supports_dynamic_badges);
+    if show_dynamic_notice {
+        cfg.last_version = Some(env!("CARGO_PKG_VERSION").into());
+    }
+    if cfg.github_login != previous_login || show_dynamic_notice {
+        cfg.save(paths)?;
+    }
+    if show_dynamic_notice {
+        ui.line("다이나믹 배지 4장이 공개 gist에 추가로 올라갑니다.");
+    }
+
+    let outputs = collect_locked(&lock, paths, &cfg, opts.now)?;
+    let (rendered, report) = &outputs;
     let out_dir = match (&opts.out_dir, opts.dry_run) {
         (Some(dir), _) => Some(dir.clone()),
         (None, false) => Some(paths.home.join("out")),
         (None, true) => None,
     };
     if let Some(dir) = &out_dir {
-        write_outputs(&lock, dir, &rendered)?;
+        write_outputs(&lock, dir, rendered)?;
     }
-    show_report(&report, ui, stderr);
+    show_report(report, ui, stderr);
     if let Some(dir) = &out_dir {
         ui.ok(&format!(
             "카드와 프로필을 {}에 저장했습니다.",
@@ -418,7 +491,10 @@ fn run_sync_inner(
         ));
     }
     if !opts.dry_run {
-        let upload_result = upload(&lock, paths, &cfg, opts, &rendered, &report, ui);
+        let upload_result = gist
+            .unwrap_or_else(GistSession::connect)
+            .map_err(gist_error)
+            .and_then(|gist| upload(&lock, paths, &mut cfg, opts, &outputs, ui, gist));
         if !opts.non_interactive {
             match refresh_if_installed(paths) {
                 Ok(true) => ui.ok(InstallOutcome::Updated.message()),
@@ -437,7 +513,7 @@ fn run_sync_inner(
 pub fn consent_text(login: &str) -> String {
     format!(
         "GitHub 계정 @{login}에 gist를 만듭니다.\n\
-         1) 배지용 공개 gist: 배지 SVG 12장과 profile.json(마스코트, 레벨, 단계 이름, 누적 전체 토큰, 갱신 시각)이 올라가며, 주소를 아는 누구나 볼 수 있습니다.\n\
+         1) 배지용 공개 gist: 배지 SVG 16장과 profile.json(마스코트, 레벨, 단계 이름, 누적 전체 토큰, 갱신 시각, 하늘)이 올라가며, 주소를 아는 누구나 볼 수 있습니다.\n\
          2) 기록 백업용 secret gist: 날짜별·모델별 토큰 수, 기기 ID, UTC 오프셋이 담긴 원장이 올라갑니다. 목록에는 보이지 않지만 주소를 아는 사람은 누구나 읽을 수 있습니다.\n\
          프롬프트, 응답, 파일 경로, 프로젝트 이름은 올라가지 않습니다."
     )
@@ -454,17 +530,19 @@ fn confirm_gists(login: &str, ui: &Ui) -> bool {
 fn upload(
     _lock: &SyncLock,
     paths: &Paths,
-    cfg: &Config,
+    cfg: &mut Config,
     opts: &SyncOptions,
-    r: &Rendered,
-    report: &SyncReport,
+    (r, report): &(Rendered, SyncReport),
     ui: &Ui,
+    GistSession { client, login }: GistSession,
 ) -> Result<(), SyncError> {
-    let gist_err = |e: GistError| SyncError::Gist(e.to_string());
     let interactive = !opts.non_interactive;
-    let token = token_from_gh().map_err(gist_err)?;
-    let client = GistClient::new(token);
-    let mut cfg = cfg.clone();
+    if let Ok(login) = &login {
+        if cfg.github_login.as_ref() != Some(login) {
+            cfg.github_login = Some(login.clone());
+            cfg.save(paths)?;
+        }
+    }
 
     let secret_files: BTreeMap<String, String> = BTreeMap::from([(
         format!("ledger-{}.json", cfg.device_id),
@@ -483,14 +561,14 @@ fn upload(
                 cfg.save(paths)?;
                 needs_create = true;
             }
-            Err(e) => return Err(gist_err(e)),
+            Err(e) => return Err(gist_error(e)),
         }
     }
     if needs_create {
         match on_missing_gist(interactive) {
             NextStep::Abort(reason) => return Err(SyncError::Gist(reason)),
             NextStep::CreateAfterConfirm => {
-                let login = client.login().map_err(gist_err)?;
+                let login = login.map_err(gist_error)?;
                 if opts.yes {
                     ui.line(&format!(
                         "GitHub 계정 @{login}에 공개 gist와 secret gist를 만듭니다."
@@ -502,7 +580,7 @@ fn upload(
                 consent_shown = true;
                 let id = client
                     .create(true, PUBLIC_DESCRIPTION, &r.public_files)
-                    .map_err(gist_err)?;
+                    .map_err(gist_error)?;
                 cfg.public_gist_id = Some(id);
                 cfg.save(paths)?;
                 created_public = true;
@@ -521,7 +599,7 @@ fn upload(
                 cfg.save(paths)?;
                 needs_secret = true;
             }
-            Err(e) => return Err(gist_err(e)),
+            Err(e) => return Err(gist_error(e)),
         }
     }
     if needs_secret {
@@ -533,7 +611,7 @@ fn upload(
                 }
                 let id = client
                     .create(false, SECRET_DESCRIPTION, &secret_files)
-                    .map_err(gist_err)?;
+                    .map_err(gist_error)?;
                 cfg.secret_gist_id = Some(id);
                 cfg.save(paths)?;
             }
@@ -546,14 +624,13 @@ fn upload(
         "gist를 갱신했습니다."
     });
     if created_public {
-        if let Some(id) = &cfg.public_gist_id {
-            let login = client.login().map_err(gist_err)?;
+        if let (Some(id), Some(login)) = (&cfg.public_gist_id, &cfg.github_login) {
             let alt = alt_text(
                 report.level,
                 report.stage_name,
                 &format_commas(report.total_tokens),
             );
-            ui.snippet(&pair_snippet(&login, id, &alt, Theme::SceneCard.slug()));
+            ui.snippet(&pair_snippet(login, id, &alt, Theme::SceneCard.slug()));
             ui.line("다른 테마와 다이나믹 배지: tokenfire snippet --help");
         }
     }

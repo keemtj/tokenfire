@@ -85,7 +85,7 @@ fn consent_text_explains_both_gists_and_account() {
     assert!(text.contains("기기"));
     assert!(text.contains("주소를 아는"));
     assert!(text.contains("전체 토큰"));
-    assert!(text.contains("SVG 12장") && text.contains("마스코트"));
+    assert!(text.contains("SVG 16장") && text.contains("마스코트"));
     assert!(!text.contains("가중"));
 }
 

@@ -22,6 +22,10 @@ pub struct Config {
     pub device_label: String,
     pub public_gist_id: Option<String>,
     pub secret_gist_id: Option<String>,
+    #[serde(default)]
+    pub github_login: Option<String>,
+    #[serde(default)]
+    pub last_version: Option<String>,
     #[serde(default = "default_stats_import")]
     pub stats_import: bool,
     #[serde(default, deserialize_with = "deserialize_mascot")]
@@ -45,6 +49,8 @@ impl Config {
             device_id,
             public_gist_id: None,
             secret_gist_id: None,
+            github_login: None,
+            last_version: None,
             stats_import: true,
             mascot: MascotKind::default(),
         };
