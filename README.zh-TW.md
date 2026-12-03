@@ -111,8 +111,8 @@
 ## 快速開始
 
 ```sh
-# 1. 安裝(需要 Rust 與 GitHub CLI)
-cargo install --git https://github.com/keemtj/tokenfire tokenfire
+# 1. 安裝(會一併安裝 GitHub CLI)
+brew install keemtj/tap/tokenfire
 
 # 2. 以 gist 權限登入 GitHub
 gh auth login --scopes gist
@@ -136,15 +136,22 @@ tokenfire schedule on
 | 項目 | 用途 |
 |------|------|
 | **macOS** | 排程同步使用 launchd。手動執行 `tokenfire sync` 在能編譯 CLI 的作業系統上都可以,但目前只在 macOS 上測試過。 |
-| **Rust**&nbsp;(<code>cargo</code>) | 用來編譯 tokenfire。請從 [rustup.rs](https://rustup.rs/) 安裝。 |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上傳時向 `gh` 取得 token,且從不儲存 token。請從 [cli.github.com](https://cli.github.com/) 安裝。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上傳時向 `gh` 取得 token,且從不儲存 token。使用 Homebrew 時會自動安裝,否則請從 [cli.github.com](https://cli.github.com/) 安裝。 |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 用量紀錄檔的來源。 |
 
 ### 安裝 CLI
 
+使用 [Homebrew](https://brew.sh/)(建議,不需要 Rust):
+
 ```sh
-cargo install --git https://github.com/keemtj/tokenfire tokenfire
+brew install keemtj/tap/tokenfire
 tokenfire --version
+```
+
+使用 Rust(<code>cargo</code>,從 [rustup.rs](https://rustup.rs/) 安裝):
+
+```sh
+cargo install tokenfire
 ```
 
 也可以複製儲存庫後自行編譯:
@@ -154,6 +161,17 @@ git clone https://github.com/keemtj/tokenfire.git
 cd tokenfire
 cargo install --path crates/tokenfire
 ```
+
+### 更新
+
+```sh
+brew upgrade tokenfire          # Homebrew
+cargo install tokenfire --force # Rust
+```
+
+接著執行一次 `tokenfire sync`。它會上傳新設計的徽章,如果排程有變動也會一併更新。README 程式碼片段不需要修改,可以繼續使用。
+
+要從 `cargo` 安裝改用 Homebrew?請先執行 `cargo uninstall tokenfire`,再執行 `brew install keemtj/tap/tokenfire`,並執行一次 `tokenfire schedule on`,讓排程指向 Homebrew 安裝的版本。
 
 ### 登入 GitHub
 
@@ -396,7 +414,7 @@ flowchart TD
 
 ```sh
 tokenfire schedule off
-cargo uninstall tokenfire
+brew uninstall tokenfire   # 或:cargo uninstall tokenfire
 rm -rf ~/.tokenfire
 ```
 

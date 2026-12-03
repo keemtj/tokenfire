@@ -111,8 +111,8 @@
 ## クイックスタート
 
 ```sh
-# 1. インストール(Rust と GitHub CLI が必要です)
-cargo install --git https://github.com/keemtj/tokenfire tokenfire
+# 1. インストール(GitHub CLI も一緒にインストールされます)
+brew install keemtj/tap/tokenfire
 
 # 2. gist 権限つきで GitHub にログイン
 gh auth login --scopes gist
@@ -136,15 +136,22 @@ tokenfire schedule on
 | 項目 | 理由 |
 |------|------|
 | **macOS** | 自動同期に launchd を使います。手動の `tokenfire sync` は CLI がビルドできる OS なら動きますが、検証済みなのは macOS だけです。 |
-| **Rust**&nbsp;(<code>cargo</code>) | tokenfire のビルドに使います。[rustup.rs](https://rustup.rs/) からインストールします。 |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | アップロードのたびに `gh` からトークンを受け取り、トークンは保存しません。[cli.github.com](https://cli.github.com/) からインストールします。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | アップロードのたびに `gh` からトークンを受け取り、トークンは保存しません。Homebrew なら一緒にインストールされます。それ以外の場合は [cli.github.com](https://cli.github.com/) からインストールします。 |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 使用量ログの読み取り元です。 |
 
 ### CLI のインストール
 
+[Homebrew](https://brew.sh/) でインストールします(推奨。Rust は不要です)。
+
 ```sh
-cargo install --git https://github.com/keemtj/tokenfire tokenfire
+brew install keemtj/tap/tokenfire
 tokenfire --version
+```
+
+Rust でインストールすることもできます(<code>cargo</code>、[rustup.rs](https://rustup.rs/) から入手)。
+
+```sh
+cargo install tokenfire
 ```
 
 リポジトリをクローンしてビルドすることもできます。
@@ -154,6 +161,17 @@ git clone https://github.com/keemtj/tokenfire.git
 cd tokenfire
 cargo install --path crates/tokenfire
 ```
+
+### アップデート
+
+```sh
+brew upgrade tokenfire          # Homebrew
+cargo install tokenfire --force # Rust
+```
+
+その後、`tokenfire sync` を一度実行します。新しいデザインのバッジをアップロードし、予約が変わっていれば更新します。README 用スニペットはそのまま使えます。
+
+`cargo` でインストールしたものから Homebrew に移りますか? `cargo uninstall tokenfire` を実行してから、`brew install keemtj/tap/tokenfire` と `tokenfire schedule on` を一度実行します。これで予約が Homebrew 版を指すようになります。
 
 ### GitHub へのログイン
 
@@ -396,7 +414,7 @@ flowchart TD
 
 ```sh
 tokenfire schedule off
-cargo uninstall tokenfire
+brew uninstall tokenfire   # または: cargo uninstall tokenfire
 rm -rf ~/.tokenfire
 ```
 

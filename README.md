@@ -109,8 +109,8 @@ Pick one. **TOCHI** (default) is an orange flame boy. **BURNIE** is a pastel pin
 ## Quick start
 
 ```sh
-# 1. Install (needs Rust and the GitHub CLI)
-cargo install --git https://github.com/keemtj/tokenfire tokenfire
+# 1. Install (also installs the GitHub CLI)
+brew install keemtj/tap/tokenfire
 
 # 2. Log in to GitHub with gist permission
 gh auth login --scopes gist
@@ -134,15 +134,22 @@ Paste the snippet from step 4 into your profile README. Done.
 | What | Why |
 |------|-----|
 | **macOS** | Scheduled sync uses launchd. Manual `tokenfire sync` works on any OS where the CLI builds, but only macOS is tested. |
-| **Rust**&nbsp;(<code>cargo</code>) | To build tokenfire. Install from [rustup.rs](https://rustup.rs/). |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Install from [cli.github.com](https://cli.github.com/). |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Homebrew installs it for you. Otherwise install it from [cli.github.com](https://cli.github.com/). |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | The source of your usage logs. |
 
 ### Install the CLI
 
+With [Homebrew](https://brew.sh/) (recommended, no Rust needed):
+
 ```sh
-cargo install --git https://github.com/keemtj/tokenfire tokenfire
+brew install keemtj/tap/tokenfire
 tokenfire --version
+```
+
+With Rust (<code>cargo</code>, from [rustup.rs](https://rustup.rs/)):
+
+```sh
+cargo install tokenfire
 ```
 
 Or build from a clone:
@@ -152,6 +159,17 @@ git clone https://github.com/keemtj/tokenfire.git
 cd tokenfire
 cargo install --path crates/tokenfire
 ```
+
+### Update
+
+```sh
+brew upgrade tokenfire          # Homebrew
+cargo install tokenfire --force # Rust
+```
+
+Then run `tokenfire sync` once. It uploads badges in the new design and updates the schedule if it changed. Your README snippet keeps working.
+
+Moving from a `cargo` install to Homebrew? Run `cargo uninstall tokenfire`, then `brew install keemtj/tap/tokenfire` and `tokenfire schedule on` once, so the schedule points to the Homebrew copy.
 
 ### Log in to GitHub
 
@@ -394,7 +412,7 @@ flowchart TD
 
 ```sh
 tokenfire schedule off
-cargo uninstall tokenfire
+brew uninstall tokenfire   # or: cargo uninstall tokenfire
 rm -rf ~/.tokenfire
 ```
 
