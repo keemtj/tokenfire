@@ -1,6 +1,6 @@
 [package]
 name = "tokenfire"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 description = "Turn your AI coding token usage into an animated pixel badge for your GitHub profile README"
 license = "MIT OR Apache-2.0"
@@ -21,7 +21,7 @@ dirs = "7.0.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 terminal_size = "0.4"
-tokenfire-core = { version = "1.1.0", path = "../tokenfire-core" }
+tokenfire-core = { version = "1.2.0", path = "../tokenfire-core" }
 unicode-width = "0.2"
 ureq = { version = "3.5.2", features = ["json"] }
 uuid = { version = "1.29.3", features = ["v4"] }

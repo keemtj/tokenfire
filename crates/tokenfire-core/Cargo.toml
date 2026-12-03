@@ -1,6 +1,6 @@
 [package]
 name = "tokenfire-core"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 description = "Core token collection, ledger and badge rendering for tokenfire"
 license = "MIT OR Apache-2.0"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-12-03)
+
+- Install with Homebrew: `brew install keemtj/tap/tokenfire`. No Rust needed, and the GitHub CLI comes with it. Update with `brew upgrade tokenfire`.
+- Install with Rust from crates.io: `cargo install tokenfire`.
+- The scheduled sync keeps working after `brew upgrade`.
+- Each release now ships ready-made macOS binaries (Apple Silicon and Intel).
+
 ## 1.1.0 (2026-12-03)
 
 - Dynamic badges: every theme also comes as `<theme>-dynamic.svg`, whose sky follows the time of the last sync (dawn 06–12, day 12–18, dusk 18–22, night 22–06). `tokenfire snippet --dynamic` prints one.
