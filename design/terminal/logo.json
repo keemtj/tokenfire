@@ -1,0 +1,90 @@
+{
+  "palettes": {
+    "dark": {
+      "A": "#FFE9AD",
+      "B": "#FFDA80",
+      "C": "#FFC15A",
+      "D": "#FFA24A",
+      "E": "#FF823D",
+      "F": "#F76A37",
+      "G": "#E85438",
+      "Y": "#FFDA76",
+      "O": "#FFAA36",
+      "R": "#F87636",
+      "T": "#EE4836",
+      "H": "#88452F",
+      "L": "#542D28"
+    },
+    "light": {
+      "A": "#FFE9AD",
+      "B": "#FFDA80",
+      "C": "#FFC15A",
+      "D": "#FFA24A",
+      "E": "#FF823D",
+      "F": "#F76A37",
+      "G": "#E85438",
+      "Y": "#FFDA76",
+      "O": "#FFAA36",
+      "R": "#F87636",
+      "T": "#EE4836",
+      "H": "#73392A",
+      "L": "#442421"
+    }
+  },
+  "variants": {
+    "compact": [
+      "..LLLLL....LLL....L...L...LLLLL...L...L.",
+      ".LAAAAAH.LLAAAH..LAHLLAH.LAAAAAH.LAH.LAH",
+      "..HBHHH.LBHHHBH.LBHHBHH.LBHHHHH.LBBHLBH.",
+      "..LDH...LDH.LDH.LDDDHH..LDDDDH..LDHDHDH.",
+      "..LEH...LEHLLEH.LEHHEH..LEHHHH..LEHHEEH.",
+      "..LGH....HGGGHH.LGH.HGH.LGGGGGH.LGH.HGH.",
+      "...HH.....HHHH...HH..HH..HHHHHH..HH..HH.",
+      "........................................",
+      "........................................",
+      "..LLLLL...LLL...LLLL....LLLLLLLLLL......",
+      ".LAAAAAH.LAAAH.LAAAAH..LAAAAYYORTTH.....",
+      "LBHHHHH..LBHH.LBHHHBH.LBHHHHHHHHHH......",
+      "LDDDDH...LDH..LDDDDHH.LDDDYYORTH........",
+      "LEHHHH...LEH..LEHHEH..LEHHHHHHHH........",
+      "LGH.....LGGGH.LGH.HGH.LGGGGYYORTH.......",
+      ".HH......HHHH..HH..HH..HHHHHHHHHH......."
+    ],
+    "standard": [
+      "....LLL....L....L..L...LLL...L..L...LLL...L...LLL....LLLLLLL.",
+      "...LAAAH..LAH..LAHLAH.LAAAH.LAHLAH.LAAAH.LAH.LAAAH..LAAYYORTH",
+      "...LAAAH.LLAH..LAHLAH.LAAAH.LAHLAH.LAAAH.LAH.LAAAH..LAAYYOHHH",
+      "...LBHH.LBHBH.LBHBHH.LBHHH.LBBHBH.LBHHH.LBH.LBHHBH.LBHHHHHH..",
+      "...LBH..LBHBH.LBHBH..LBH...LBBHBH.LBH...LBH.LBHLBH.LBH.......",
+      "...LCH..LCHCH.LCCHH..LCH...LCCHCH.LCH...LCH.LCHLCH.LCHLL.....",
+      "...LCH..LCHCH.LCCH...LCH...LCCHCH.LCH...LCH.LCHLCH.LCRRTH....",
+      "..LDHH.LDHDH.LDHHH..LDDH..LDHDDH.LDDH..LDH.LDDDHH.LDYOHHH....",
+      "..LDH..LDHDH.LDH....LDDH..LDHDDH.LDDH..LDH.LDDDH..LDYOH......",
+      "..LEH..LEHEH.LEEH...LEHH..LEHEEH.LEHH..LEH.LEEHH..LEHHH......",
+      "..LEH..LEHEH.LEEH...LEH...LEHEEH.LEH...LEH.LEEH...LEH........",
+      ".LFHH.LFHFH.LFHFH..LFHH..LFHHFH.LFHH..LFH.LFHFH..LFHHLLL.....",
+      ".LFH..LFHFH.LFHFH..LFHL..LFHLFH.LFH...LFH.LFHFH..LFHLRRTH....",
+      ".LGH...HGHH.LGHHGH.LGGGH.LGHLGH.LGH...LGH.LGHHGH.LGGYOHHH....",
+      ".LGH...LGH..LGHLGH.LGGGH.LGHLGH.LGH...LGH.LGHLGH.LGGYOH......",
+      "..HH....HH...HH.HH..HHHH..HH.HH..HH....HH..HH.HH..HHHHH......"
+    ],
+    "wide": [
+      "....LLLLL....LLL....L...L...LLLLL...L...L...LLLLL....LLL....LLLL....LLLLLLLLLLLLL.",
+      "...LAAAAAH..LAAAH..LAH.LAH.LAAAAAH.LAH.LAH.LAAAAAH..LAAAH..LAAAAH..LAAAAYYYOORRTTH",
+      "...LAAAAAH.LLAAAH..LAHLLAH.LAAAAAH.LAH.LAH.LAAAAAH..LAAAH..LAAAAH..LAAAAYYYOORRHHH",
+      "....HBHHH.LBHHHBH.LBHHBHH.LBHHHHH.LBBHLBH.LBHHHHH...LBHHH.LBHHHBH.LBHHHHHHHHHHHH..",
+      "....LBH...LBH.LBH.LBHLBH..LBH.....LBBHLBH.LBH.......LBH...LBH.LBH.LBH..........R..",
+      "....LCH...LCH.LCH.LCHCHH..LCH.....LCHCHCH.LCH.......LCH...LCH.LCH.LCH.....LLL.....",
+      "....LCH...LCH.LCH.LCHCH...LCHL....LCHCHCH.LCHL......LCH...LCHLLCH.LCHLLLLLTTTH....",
+      "...LDHH..LDHHLDH.LDDHHH..LDDDDH..LDHDHDH.LDDDDH....LDHH..LDDDDHH.LDDDYYOORRHHH....",
+      "...LDH...LDH.LDH.LDDH....LDDDDH..LDHDHDH.LDDDDH....LDH...LDDDDH..LDDDYYOORRH......",
+      "...LEH...LEH.LEH.LEHEH...LEHHHH..LEHHEEH.LEHHHH....LEH...LEHEHH..LEHHHHHHHHH....T.",
+      "...LEH...LEH.LEH.LEHEH...LEH.....LEHLEEH.LEH.......LEH...LEHEH...LEH..............",
+      "..LFHH..LFHHLFH.LFHHFH..LFHH....LFHHLFH.LFHH......LFHH..LFHHFH..LFHH......LLL.....",
+      "..LFH...LFHLLFH.LFHLFH..LFHLLL..LFH.LFH.LFH.......LFH...LFHLFH..LFHLLLLLLLTTTH....",
+      "..LGH....HGGGHH.LGH.HGH.LGGGGGH.LGH.LGH.LGH......LGGGH..LGH.HGH.LGGGGYYOORRHHH....",
+      "..LGH....LGGGH..LGH.LGH.LGGGGGH.LGH.LGH.LGH......LGGGH..LGH.LGH.LGGGGYYOORRH......",
+      "...HH.....HHHH...HH..HH..HHHHHH..HH..HH..HH.......HHHH...HH..HH..HHHHHHHHHHH......"
+    ]
+  }
+}

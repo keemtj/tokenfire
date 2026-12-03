@@ -9,3 +9,4 @@ pub mod schedule;
 pub mod snippet;
 pub mod sync;
 pub mod ui;
+pub mod ui_header;
