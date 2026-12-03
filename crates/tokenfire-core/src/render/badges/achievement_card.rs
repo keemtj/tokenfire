@@ -83,7 +83,8 @@ pub(super) fn achievement_card(
             "'ONE SPARK WILL DO.'",
         )
     } else {
-        let first = end - Duration::days(i64::from(data.streak - 1));
+        let skip_today = i64::from(data.daily.last() == Some(&0));
+        let first = end - Duration::days(i64::from(data.streak - 1) + skip_today);
         let month = MONTHS[first.month0() as usize];
         let since = format!("SINCE {month} {:02}", first.day());
         ("STREAK SEAL", since, "'A LITTLE LIGHT, KEPT DAILY.'")

@@ -19,9 +19,14 @@ struct Input {
 
 fn assert_theme_matches_goldens(theme: Theme) {
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
-    for case in ["sample", "maximum", "empty", "short"] {
+    let shared_cases = ["sample", "maximum", "empty", "short"]
+        .into_iter()
+        .map(|case| ("scene-card", case));
+    let achievement_case =
+        (theme == Theme::AchievementCard).then_some(("achievement-card", "short-idle"));
+    for (fixture_theme, case) in shared_cases.chain(achievement_case) {
         let input: Input = serde_json::from_str(
-            &fs::read_to_string(golden.join(format!("scene-card-{case}.json"))).unwrap(),
+            &fs::read_to_string(golden.join(format!("{fixture_theme}-{case}.json"))).unwrap(),
         )
         .unwrap();
         let data = BadgeData {
@@ -124,4 +129,35 @@ fn kiln_gauge_matches_all_goldens() {
 #[test]
 fn achievement_card_matches_all_goldens() {
     assert_theme_matches_goldens(Theme::AchievementCard);
+}
+
+#[test]
+fn achievement_since_uses_last_active_day() {
+    fn since_path(svg: &str) -> &str {
+        svg.split_once(r#"<g transform="translate(152 102) scale(1)">"#)
+            .unwrap()
+            .1
+            .split_once("</g>")
+            .unwrap()
+            .0
+    }
+
+    let mut data = BadgeData {
+        total: 34_567_890_123,
+        streak: 3,
+        start: chrono::NaiveDate::from_ymd_opt(2025, 12, 5).unwrap(),
+        daily: vec![0, 0, 10_000_000_000, 11_000_000_000, 13_567_890_123],
+        login: None,
+    };
+    let golden = include_str!("golden/achievement-card-short-tochi-light.svg");
+    // 기존 short 케이스의 시작일인 12월 7일을 기준으로 비교한다.
+    let expected = since_path(golden);
+    let mascot = Mascot::builtin(MascotKind::Tochi);
+    let look = Look::plain(Mode::Light);
+    let active_today = render_badge(Theme::AchievementCard, look, &data, mascot);
+    assert_eq!(since_path(&active_today), expected, "12월 9일 기록");
+
+    data.daily.push(0);
+    let idle_today = render_badge(Theme::AchievementCard, look, &data, mascot);
+    assert_eq!(since_path(&idle_today), expected, "12월 10일 기록");
 }

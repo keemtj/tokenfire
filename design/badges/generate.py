@@ -648,8 +648,11 @@ def achievement_card(defs, card, mode, sky, data, mascot):
     earned = max(n for n in (0, 1, 3, 7, 14, 21, 30, 60, 90, 180, 365) if n <= data["streak"])
     lettering(card, 152, 42, "STREAK SEAL" if earned else "FIRST SEAL PENDING", muted)
     lettering(card, 150, 59, f"{earned} DAYS", ink, 4)
-    first = end - timedelta(days=max(0, data["streak"] - 1))
-    since = f"SINCE {MONTHS[first.month - 1]} {first.day:02d}" if earned else "NO ACTIVE STREAK"
+    since = "NO ACTIVE STREAK"
+    if earned:
+        skip_today = bool(data["daily"]) and data["daily"][-1] == 0
+        first = end - timedelta(days=data["streak"] - 1 + skip_today)
+        since = f"SINCE {MONTHS[first.month - 1]} {first.day:02d}"
     lettering(card, 152, 102, since, muted)
     lettering(card, 152, 119, f'{data["total"]:,} TOKENS', muted)
     rect(card, 409, 40, 1, 90, foil)
