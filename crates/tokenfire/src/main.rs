@@ -8,7 +8,7 @@ use tokenfire::config::Config;
 use tokenfire::gist::{token_from_gh, GistClient};
 use tokenfire::paths::Paths;
 use tokenfire::schedule;
-use tokenfire::snippet::{alt_text, badge_snippet, picture_snippet, theme_snippet};
+use tokenfire::snippet::{alt_text, dynamic_snippet, pair_snippet};
 use tokenfire::sync::{
     force_import_locked, print_report, run_sync, write_outputs, SyncLock, SyncOptions,
 };
@@ -55,8 +55,11 @@ enum Command {
     /// README 스니펫을 다시 출력한다
     Snippet {
         /// 출력할 배지 테마
-        #[arg(long, value_parser = theme_parser())]
-        theme: Option<Theme>,
+        #[arg(long, default_value = Theme::SceneCard.slug(), value_parser = theme_parser())]
+        theme: Theme,
+        /// 다이나믹 배지 한 장을 출력한다
+        #[arg(long)]
+        dynamic: bool,
     },
     /// 배지 마스코트를 바꾼다
     Mascot {
@@ -151,7 +154,7 @@ fn run(cli: Cli) -> Result<(), String> {
             run_sync(&paths, &opts).map_err(|e| e.to_string())
         }
         Command::Status => status(&paths, &ui),
-        Command::Snippet { theme } => snippet(&paths, theme, &ui),
+        Command::Snippet { theme, dynamic } => snippet(&paths, theme, dynamic, &ui),
         Command::Mascot { mascot } => {
             let _lock = SyncLock::acquire(&paths).map_err(|e| e.to_string())?;
             let mut cfg = Config::load_or_init(&paths).map_err(|e| e.to_string())?;
@@ -270,7 +273,7 @@ fn status(paths: &Paths, ui: &Ui) -> Result<(), String> {
 }
 
 /// 저장된 gist ID로 README 스니펫을 다시 출력한다.
-fn snippet(paths: &Paths, theme: Option<Theme>, ui: &Ui) -> Result<(), String> {
+fn snippet(paths: &Paths, theme: Theme, dynamic: bool, ui: &Ui) -> Result<(), String> {
     let cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
     let id = cfg
         .public_gist_id
@@ -287,13 +290,12 @@ fn snippet(paths: &Paths, theme: Option<Theme>, ui: &Ui) -> Result<(), String> {
         Mascot::builtin(cfg.mascot).stage_name(level),
         &format_commas(total),
     );
-    if let Some(theme) = theme {
-        ui.snippet(&theme_snippet(&login, &id, &alt, theme));
+    let text = if dynamic {
+        dynamic_snippet(&login, &id, &alt, theme.slug())
     } else {
-        ui.snippet(&picture_snippet(&login, &id, &alt));
-        ui.line("\n한 줄짜리 작은 배지:\n");
-        ui.snippet(&badge_snippet(&login, &id, &alt));
-    }
+        pair_snippet(&login, &id, &alt, theme.slug())
+    };
+    ui.snippet(&text);
     Ok(())
 }
 

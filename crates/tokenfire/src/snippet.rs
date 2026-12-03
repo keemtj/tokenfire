@@ -1,31 +1,67 @@
-//! README에 붙이는 `<picture>` 스니펫이다.
+//! README에 붙이는 마크다운 이미지 스니펫이다.
 
-use tokenfire_core::render::badges::Theme;
-
-/// 라이트·다크 카드를 모두 담은 스니펫이다. `alt`의 `"`는 `&quot;`로 바꾼다.
-pub fn picture_snippet(login: &str, gist_id: &str, alt: &str) -> String {
-    snippet_for(login, gist_id, alt, "card")
-}
-
-/// 한 줄짜리 작은 배지 스니펫이다.
-pub fn badge_snippet(login: &str, gist_id: &str, alt: &str) -> String {
-    snippet_for(login, gist_id, alt, "badge")
-}
-
-/// 선택한 테마의 라이트·다크 배지를 담은 스니펫이다.
-pub fn theme_snippet(login: &str, gist_id: &str, alt: &str, theme: Theme) -> String {
-    snippet_for(login, gist_id, alt, theme.slug())
-}
-
-fn snippet_for(login: &str, gist_id: &str, alt: &str, prefix: &str) -> String {
+/// 선택한 테마의 라이트·다크 이미지를 각각 한 줄에 담는다.
+pub fn pair_snippet(login: &str, gist_id: &str, alt: &str, slug: &str) -> String {
     let base = format!("https://gist.githubusercontent.com/{login}/{gist_id}/raw");
-    let alt = alt.replace('"', "&quot;");
+    let alt = escape_alt(alt);
     format!(
-        "<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"{base}/{prefix}-dark.svg\">\n  <img alt=\"{alt}\" src=\"{base}/{prefix}-light.svg\">\n</picture>\n"
+        "![{alt}]({base}/{slug}-light.svg#gh-light-mode-only)\n\
+         ![{alt}]({base}/{slug}-dark.svg#gh-dark-mode-only)\n"
     )
+}
+
+/// 선택한 테마의 다이나믹 이미지를 한 줄에 담는다.
+pub fn dynamic_snippet(login: &str, gist_id: &str, alt: &str, slug: &str) -> String {
+    let alt = escape_alt(alt);
+    format!(
+        "![{alt}](https://gist.githubusercontent.com/{login}/{gist_id}/raw/{slug}-dynamic.svg)\n"
+    )
+}
+
+fn escape_alt(alt: &str) -> String {
+    let mut escaped = String::with_capacity(alt.len());
+    for ch in alt.chars() {
+        if matches!(ch, '\\' | '[' | ']') {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    escaped
 }
 
 /// 배지의 현재 레벨과 누적 토큰을 담은 대체 텍스트다.
 pub fn alt_text(level: u8, stage_name: &str, total: &str) -> String {
     format!("tokenfire: Lv.{level} {stage_name}, {total} tokens burned")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pair_snippet_format() {
+        let s = pair_snippet("me", "abc", "alt", "scene-card");
+        assert_eq!(
+            s,
+            "![alt](https://gist.githubusercontent.com/me/abc/raw/scene-card-light.svg#gh-light-mode-only)\n\
+             ![alt](https://gist.githubusercontent.com/me/abc/raw/scene-card-dark.svg#gh-dark-mode-only)\n"
+        );
+    }
+
+    #[test]
+    fn dynamic_snippet_format() {
+        assert_eq!(
+            dynamic_snippet("me", "abc", "alt", "compact"),
+            "![alt](https://gist.githubusercontent.com/me/abc/raw/compact-dynamic.svg)\n"
+        );
+    }
+
+    #[test]
+    fn alt_is_escaped() {
+        let alt = r"a [b] \c";
+        let escaped = r"![a \[b\] \\c](";
+        let pair = pair_snippet("me", "abc", alt, "compact");
+        assert!(pair.lines().all(|line| line.starts_with(escaped)));
+        assert!(dynamic_snippet("me", "abc", alt, "compact").starts_with(escaped));
+    }
 }

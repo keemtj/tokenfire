@@ -1,24 +1,8 @@
 use std::collections::BTreeMap;
 
 use tokenfire::gist::{gist_body, on_missing_gist, GistError, NextStep};
-use tokenfire::snippet::{badge_snippet, picture_snippet, theme_snippet};
+use tokenfire::snippet::{dynamic_snippet, pair_snippet};
 use tokenfire_core::render::badges::Theme;
-
-#[test]
-fn snippet_matches_spec_format() {
-    let s = picture_snippet("someone", "abc123", "Lv.3 Campfire, 12.4M tokens burned");
-    assert!(s.contains(r#"<source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/someone/abc123/raw/card-dark.svg">"#));
-    assert!(
-        s.contains(r#"src="https://gist.githubusercontent.com/someone/abc123/raw/card-light.svg""#)
-    );
-    assert!(s.starts_with("<picture>") && s.trim_end().ends_with("</picture>"));
-}
-
-#[test]
-fn snippet_escapes_quotes_in_alt() {
-    let s = picture_snippet("someone", "abc123", r#"say "hi""#);
-    assert!(s.contains(r#"alt="say &quot;hi&quot;""#));
-}
 
 #[test]
 fn deleted_gist_never_recreated_silently() {
@@ -119,14 +103,7 @@ fn log_lines_carry_timestamps() {
 }
 
 #[test]
-fn badge_snippet_points_to_badge_files() {
-    let s = badge_snippet("someone", "abc123", "x");
-    assert!(s.contains("abc123/raw/badge-dark.svg") && s.contains("abc123/raw/badge-light.svg"));
-    assert!(s.starts_with("<picture>") && s.trim_end().ends_with("</picture>"));
-}
-
-#[test]
-fn theme_snippets_point_to_the_matching_light_and_dark_files() {
+fn theme_snippets_point_to_the_matching_files() {
     for (theme, slug) in [
         (Theme::SceneCard, "scene-card"),
         (Theme::Compact, "compact"),
@@ -134,12 +111,16 @@ fn theme_snippets_point_to_the_matching_light_and_dark_files() {
         (Theme::AchievementCard, "achievement-card"),
     ] {
         let base = "https://gist.githubusercontent.com/someone/abc123/raw";
-        let snippet = theme_snippet("someone", "abc123", "x", theme);
         assert_eq!(
-            snippet,
+            pair_snippet("someone", "abc123", "x", theme.slug()),
             format!(
-                "<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"{base}/{slug}-dark.svg\">\n  <img alt=\"x\" src=\"{base}/{slug}-light.svg\">\n</picture>\n"
+                "![x]({base}/{slug}-light.svg#gh-light-mode-only)\n\
+                 ![x]({base}/{slug}-dark.svg#gh-dark-mode-only)\n"
             )
+        );
+        assert_eq!(
+            dynamic_snippet("someone", "abc123", "x", theme.slug()),
+            format!("![x]({base}/{slug}-dynamic.svg)\n")
         );
     }
 }

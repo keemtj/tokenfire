@@ -25,7 +25,7 @@ use crate::gist::{
     SECRET_DESCRIPTION,
 };
 use crate::paths::Paths;
-use crate::snippet::{alt_text, badge_snippet, picture_snippet};
+use crate::snippet::{alt_text, pair_snippet};
 use crate::ui::Ui;
 
 const LEDGER_SCHEMA_VERSION: u32 = 1;
@@ -541,10 +541,8 @@ fn upload(
                 report.stage_name,
                 &format_commas(report.total_tokens),
             );
-            ui.line("README에 아래 스니펫을 붙여 넣어 주세요.\n");
-            ui.snippet(&picture_snippet(&login, id, &alt));
-            ui.line("\n한 줄짜리 작은 배지는 아래 스니펫을 쓰세요.\n");
-            ui.snippet(&badge_snippet(&login, id, &alt));
+            ui.snippet(&pair_snippet(&login, id, &alt, Theme::SceneCard.slug()));
+            ui.line("다른 테마와 다이나믹 배지: tokenfire snippet --help");
         }
     }
     Ok(())
