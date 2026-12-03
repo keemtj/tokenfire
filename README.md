@@ -30,18 +30,17 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg">
-    <img alt="The author's live tokenfire scene card, updated daily" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg">
-  </picture>
+  <img alt="The author's live tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg#gh-light-mode-only">
+  <img alt="The author's live tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg#gh-dark-mode-only">
 </p>
 
 - Counts tokens from **Claude Code** and **Codex** on your machine.
 - A mascot grows through **11 levels** as your all-time total rises.
-- **No server, no cost.** Badges live in your own GitHub gists and update once a day.
+- **No server, no cost.** Badges live in your own GitHub gists and update four times a day.
+- A **dynamic badge** follows the time of day: dawn, day, dusk and night.
 - Prompts, code and file paths never leave your machine. See [Privacy](#privacy) for exactly what is uploaded.
 
-*The card at the top is the author's real badge, updated every day. The gallery below uses example data.*
+*The card at the top is the author's real badge, updated four times a day. The gallery below uses example data.*
 
 ## Contents
 
@@ -50,7 +49,7 @@
 - [Install](#install)
 - [Set up your badge](#set-up-your-badge)
 - [Add it to your profile README](#add-it-to-your-profile-readme)
-- [Daily auto sync](#daily-auto-sync)
+- [Auto sync](#auto-sync)
 - [Levels](#levels)
 - [Commands](#commands)
 - [Privacy](#privacy)
@@ -81,6 +80,18 @@ Images below are shown at their real size relative to each other.
 
 <img alt="achievement-card" src="assets/readme/achievement-card-burnie-light.svg" width="454">
 
+### Dynamic badge
+
+Every theme also comes as a **dynamic** file (`<theme>-dynamic.svg`). Its sky changes with the time of the last sync, in your computer's time zone.
+
+| Dawn (06–12) | Day (12–18) |
+|:---:|:---:|
+| <img alt="scene-card at dawn" src="assets/readme/dynamic-dawn.svg" width="400"> | <img alt="scene-card in the day" src="assets/readme/dynamic-day.svg" width="400"> |
+| **Dusk (18–22)** | **Night (22–06)** |
+| <img alt="scene-card at dusk" src="assets/readme/dynamic-dusk.svg" width="400"> | <img alt="scene-card at night" src="assets/readme/dynamic-night.svg" width="400"> |
+
+The regular light and dark files use the day sky and the night sky, so they follow GitHub's light and dark mode instead.
+
 ### Mascots
 
 Pick one. **TOCHI** (default) is an orange flame boy. **BURNIE** is a pastel pink flame girl with a ribbon.
@@ -102,7 +113,7 @@ tokenfire sync --dry-run
 # 4. Create your gists and get a README snippet
 tokenfire sync
 
-# 5. Update every day at 04:00 (macOS)
+# 5. Update four times a day (macOS)
 tokenfire schedule on
 ```
 
@@ -114,7 +125,7 @@ Paste the snippet from step 4 into your profile README. Done.
 
 | What | Why |
 |------|-----|
-| **macOS** | The daily schedule uses launchd. Manual `tokenfire sync` works on any OS where the CLI builds, but only macOS is tested. |
+| **macOS** | Scheduled sync uses launchd. Manual `tokenfire sync` works on any OS where the CLI builds, but only macOS is tested. |
 | **Rust**&nbsp;(<code>cargo</code>) | To build tokenfire. Install from [rustup.rs](https://rustup.rs/). |
 | **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Install from [cli.github.com](https://cli.github.com/). |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | The source of your usage logs. |
@@ -170,10 +181,10 @@ tokenfire creates two gists under your account:
 
 | Gist | Visibility | Contents |
 |------|------------|----------|
-| Badge&nbsp;gist | **Public** | 8 theme SVGs, 4 legacy aliases, `profile.json` |
+| Badge&nbsp;gist | **Public** | 8 theme SVGs, 4 dynamic SVGs, 4 legacy aliases, `profile.json` |
 | Ledger&nbsp;gist | Secret&nbsp;(unlisted) | Your ledger: daily token counts per model, a random device ID and your UTC offset. A backup of your history. |
 
-At the end it prints a `<picture>` snippet for your README.
+At the end it prints a snippet for your README.
 
 > Already answered the question once and want to script it? `tokenfire sync --yes` allows creating the public gist without asking.
 
@@ -184,37 +195,45 @@ Your profile README is the `README.md` in the repository named after your userna
 Print a snippet for the theme you want:
 
 ```sh
-tokenfire snippet                          # scene card and compact (legacy file names)
-tokenfire snippet --theme scene-card
+tokenfire snippet                          # scene card
 tokenfire snippet --theme compact
 tokenfire snippet --theme kiln-gauge
 tokenfire snippet --theme achievement-card
+tokenfire snippet --dynamic                # one dynamic badge (see below)
 ```
 
-It looks like this. The `<picture>` tag shows the dark badge to readers who use GitHub's dark mode.
+It looks like this. GitHub shows the first line in light mode and the second line in dark mode, and readers can click the badge to open it.
 
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg">
-  <img alt="tokenfire: Lv.6 Beaconfire, 85,947,277,800 tokens burned" src="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg">
-</picture>
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
 ```
 
-To switch themes later, replace `scene-card` in both URLs with another theme name. You don't need to sync again.
+Prefer the badge that follows the time of day? `tokenfire snippet --dynamic` prints one line instead:
+
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)
+```
+
+To switch themes later, replace `scene-card` in the URLs with another theme name. You don't need to sync again.
 
 Tips:
 
 - Keep the URLs without a commit hash (`/raw/<file>`). Then the badge always points to the newest version.
-- Want it smaller? Add `width="420"` to the `<img>` tag.
-- The `alt` text is fixed at the moment you paste it. Run `tokenfire snippet` again to get a fresh one if you like.
+- Keep the `#gh-light-mode-only` and `#gh-dark-mode-only` endings. Without them, readers see both images.
+- Want it smaller? Use an HTML tag instead, for example `<img src="…/scene-card-light.svg#gh-light-mode-only" width="420">`.
+- The alt text is fixed at the moment you paste it. Run `tokenfire snippet` again to get a fresh one if you like.
+- Snippets from version 1.0 (with `<picture>`) keep working.
 
-## Daily auto sync
+## Auto sync
 
 ```sh
 tokenfire schedule on
 ```
 
-This registers a launchd job that runs `tokenfire sync --non-interactive` every day at 04:00. If your Mac is asleep at that time, launchd runs it when it wakes. A scheduled run never asks questions and never creates gists. It only updates the ones you already have.
+This registers a launchd job that runs `tokenfire sync --non-interactive` four times a day, at 06:00, 12:00, 18:00 and 22:00. These are the times when the dynamic badge's sky changes. If your Mac is asleep at one of those times, launchd runs it when it wakes. If the network is not ready yet, it tries again after 30 seconds, 2 minutes and 5 minutes. A scheduled run never asks questions and never creates gists. It only updates the ones you already have.
+
+Updating from 1.0? Run `tokenfire sync` once in a terminal (or `tokenfire schedule on` again). It moves the old 04:00 schedule to the new times.
 
 Check it:
 
@@ -264,10 +283,10 @@ The **streak** counts consecutive days with any usage, ending today (or yesterda
 | <code>tokenfire&nbsp;sync&nbsp;--yes</code> | Allow creating the public gist without asking |
 | `tokenfire sync --non-interactive` | For scheduled runs. Asks nothing and never creates gists. |
 | <code>tokenfire&nbsp;status</code> | Show the mascot, level, total, last sync and whether a gist is linked |
-| `tokenfire snippet [--theme <THEME>]` | Print a README snippet. Themes: `scene-card`, `compact`, `kiln-gauge`, `achievement-card`. |
+| `tokenfire snippet [--theme <THEME>] [--dynamic]` | Print a README snippet. Themes: `scene-card`, `compact`, `kiln-gauge`, `achievement-card`. `--dynamic` prints the time-of-day badge. |
 | `tokenfire mascot <tochi\|burnie>` | Change the mascot for the next sync |
 | `tokenfire import-stats --force` | Re-import the Claude Code stats snapshot (see FAQ) |
-| `tokenfire schedule on` / `off` | Turn the daily 04:00 sync on or off (macOS) |
+| `tokenfire schedule on` / `off` | Turn the scheduled sync (06:00, 12:00, 18:00, 22:00) on or off (macOS) |
 
 ### Files in the badge gist
 
@@ -279,7 +298,8 @@ The **streak** counts consecutive days with any usage, ending today (or yesterda
 | `achievement-card-light.svg`, `achievement-card-dark.svg` | Achievement card |
 | `card-light.svg`, `card-dark.svg` | Same as scene card (kept for older snippets) |
 | `badge-light.svg`, `badge-dark.svg` | Same as compact (kept for older snippets) |
-| `profile.json` | `level`, `mascot`, `stage_name`, `total_tokens`, `updated_at` |
+| `scene-card-dynamic.svg`, `compact-dynamic.svg`, `kiln-gauge-dynamic.svg`, `achievement-card-dynamic.svg` | Dynamic badges. The sky follows the time of the last sync. |
+| `profile.json` | `level`, `mascot`, `stage_name`, `total_tokens`, `updated_at`, `sky` |
 
 ## Privacy
 
@@ -311,6 +331,14 @@ flowchart TD
 <br>
 
 > Claude Code deletes old session logs after a while. To keep older history, tokenfire imports `~/.claude/stats-cache.json` once. That file can count more than the billed responses. Cache tokens are also counted, and they are usually the biggest part.
+
+</details>
+
+<details>
+<summary><strong>When does the dynamic badge change?</strong></summary>
+<br>
+
+> At each scheduled sync: 06:00 (dawn), 12:00 (day), 18:00 (dusk) and 22:00 (night), in your computer's time zone. The sky shows the time of the last sync, so it only changes when a sync runs. Without `tokenfire schedule on`, it keeps the sky of your last manual sync. GitHub's image cache can add a delay of its own.
 
 </details>
 
@@ -347,10 +375,10 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>Why is the CLI output in Korean?</strong></summary>
+<summary><strong>Can I change the language of the CLI messages?</strong></summary>
 <br>
 
-> The first version was made for the author's own use. English messages are planned.
+> tokenfire prints Korean or English based on your system language, and English for any other language. To choose one yourself, set `TOKENFIRE_LANG=en` or `TOKENFIRE_LANG=ko`. Scheduled runs use the language of your last manual run. Badges are always in English.
 
 </details>
 
@@ -376,3 +404,8 @@ Licensed under either of
 - MIT license ([LICENSE-MIT](LICENSE-MIT))
 
 at your option.
+
+<p align="center">
+  <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
+  <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
+</p>

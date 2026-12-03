@@ -30,18 +30,17 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg">
-    <img alt="作者の実際の tokenfire scene card(毎日更新)" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg">
-  </picture>
+  <img alt="作者の実際の tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg#gh-light-mode-only">
+  <img alt="作者の実際の tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg#gh-dark-mode-only">
 </p>
 
 - 手元に残っている **Claude Code** と **Codex** のログからトークンを数えます。
 - 累計トークンが増えると、マスコットが **11 段階**で成長します。
-- **サーバー不要、費用ゼロ。** バッジは自分の GitHub gist に置かれ、1 日 1 回更新されます。
+- **サーバー不要、費用ゼロ。** バッジは自分の GitHub gist に置かれ、1 日 4 回更新されます。
+- **ダイナミックバッジ**は時間帯に合わせて、夜明け・昼・夕暮れ・夜と変わります。
 - プロンプト、コード、ファイルパスがマシンの外に出ることはありません。アップロードされる内容は[プライバシー](#プライバシー)にまとめています。
 
-*いちばん上のカードは作者の実際のバッジで、毎日更新されます。下のギャラリーはサンプルデータです。*
+*いちばん上のカードは作者の実際のバッジで、1 日 4 回更新されます。下のギャラリーはサンプルデータです。*
 
 > 翻訳は英語版をもとにしています。内容が異なる場合は[英語版](README.md)が正です。
 
@@ -52,7 +51,7 @@
 - [インストール](#インストール)
 - [バッジを作る](#バッジを作る)
 - [プロフィール README に貼る](#プロフィール-readme-に貼る)
-- [毎日の自動同期](#毎日の自動同期)
+- [自動同期](#自動同期)
 - [レベル](#レベル)
 - [コマンド](#コマンド)
 - [プライバシー](#プライバシー)
@@ -83,6 +82,18 @@
 
 <img alt="achievement-card" src="assets/readme/achievement-card-burnie-light.svg" width="454">
 
+### ダイナミックバッジ
+
+どのテーマにも**ダイナミック**版のファイル(`<theme>-dynamic.svg`)があります。空の様子は、コンピューターのタイムゾーンでの最終同期の時刻に合わせて変わります。
+
+| 夜明け(06–12) | 昼(12–18) |
+|:---:|:---:|
+| <img alt="scene-card at dawn" src="assets/readme/dynamic-dawn.svg" width="400"> | <img alt="scene-card in the day" src="assets/readme/dynamic-day.svg" width="400"> |
+| **夕暮れ(18–22)** | **夜(22–06)** |
+| <img alt="scene-card at dusk" src="assets/readme/dynamic-dusk.svg" width="400"> | <img alt="scene-card at night" src="assets/readme/dynamic-night.svg" width="400"> |
+
+通常のライトとダークのファイルはそれぞれ昼の空と夜の空を使うので、時間帯ではなく GitHub のライトモード・ダークモードに合わせて切り替わります。
+
 ### マスコット
 
 どちらか 1 つを選びます。**TOCHI**(トチ、デフォルト)はオレンジの炎の男の子、**BURNIE**(バーニー)はリボンをつけたパステルピンクの炎の女の子です。
@@ -104,7 +115,7 @@ tokenfire sync --dry-run
 # 4. gist を作成して README 用スニペットを受け取る
 tokenfire sync
 
-# 5. 毎日 04:00 に自動更新(macOS)
+# 5. 1 日 4 回自動更新(macOS)
 tokenfire schedule on
 ```
 
@@ -116,7 +127,7 @@ tokenfire schedule on
 
 | 項目 | 理由 |
 |------|------|
-| **macOS** | 毎日の自動同期に launchd を使います。手動の `tokenfire sync` は CLI がビルドできる OS なら動きますが、検証済みなのは macOS だけです。 |
+| **macOS** | 自動同期に launchd を使います。手動の `tokenfire sync` は CLI がビルドできる OS なら動きますが、検証済みなのは macOS だけです。 |
 | **Rust**&nbsp;(<code>cargo</code>) | tokenfire のビルドに使います。[rustup.rs](https://rustup.rs/) からインストールします。 |
 | **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | アップロードのたびに `gh` からトークンを受け取り、トークンは保存しません。[cli.github.com](https://cli.github.com/) からインストールします。 |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 使用量ログの読み取り元です。 |
@@ -172,10 +183,10 @@ tokenfire sync
 
 | gist | 公開範囲 | 内容 |
 |------|----------|------|
-| バッジ&nbsp;gist | **公開** | テーマ SVG 8 枚、旧ファイル名の別名 4 枚、`profile.json` |
+| バッジ&nbsp;gist | **公開** | テーマ SVG 8 枚、ダイナミック SVG 4 枚、旧ファイル名の別名 4 枚、`profile.json` |
 | 台帳&nbsp;gist | secret(一覧に表示されない) | 台帳:日付別・モデル別のトークン数、ランダムなデバイス ID、UTC オフセット。履歴のバックアップです。 |
 
-最後に README 用の `<picture>` スニペットを表示します。
+最後に README 用のスニペットを表示します。
 
 > 一度同意したあとでスクリプトから実行したい場合は、`tokenfire sync --yes` で確認なしに公開 gist の作成を許可できます。
 
@@ -186,37 +197,45 @@ tokenfire sync
 使いたいテーマのスニペットを表示します。
 
 ```sh
-tokenfire snippet                          # scene card と compact(旧ファイル名)
-tokenfire snippet --theme scene-card
+tokenfire snippet                          # scene card
 tokenfire snippet --theme compact
 tokenfire snippet --theme kiln-gauge
 tokenfire snippet --theme achievement-card
+tokenfire snippet --dynamic                # ダイナミックバッジ 1 つ(下記参照)
 ```
 
-出力は次のようになります。`<picture>` タグのおかげで、GitHub をダークモードで見ている人にはダークのバッジが表示されます。
+出力は次のようになります。GitHub はライトモードでは 1 行目を、ダークモードでは 2 行目を表示します。読み手はバッジをクリックして画像を開けます。
 
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg">
-  <img alt="tokenfire: Lv.6 Beaconfire, 85,947,277,800 tokens burned" src="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg">
-</picture>
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
 ```
 
-あとでテーマを変えるときは、2 つの URL の `scene-card` を別のテーマ名に置き換えるだけです。同期し直す必要はありません。
+時間帯に合わせて変わるバッジがよければ、`tokenfire snippet --dynamic` で 1 行だけのスニペットを表示できます。
+
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)
+```
+
+あとでテーマを変えるときは、URL の `scene-card` を別のテーマ名に置き換えるだけです。同期し直す必要はありません。
 
 ヒント:
 
 - URL にはコミットハッシュを入れず、`/raw/<ファイル名>` の形のままにします。そうすれば常に最新のバッジを指します。
-- 小さく表示したいときは、`<img>` タグに `width="420"` を付けます。
-- `alt` の文言は貼り付けた時点の値で固定されます。新しい値がほしいときは `tokenfire snippet` を再実行します。
+- 末尾の `#gh-light-mode-only` と `#gh-dark-mode-only` は消さないでください。消すと両方の画像が表示されます。
+- 小さく表示したいときは、HTML タグを使います。例:`<img src="…/scene-card-light.svg#gh-light-mode-only" width="420">`
+- 代替テキストは貼り付けた時点の値で固定されます。新しい値がほしいときは `tokenfire snippet` を再実行します。
+- バージョン 1.0 のスニペット(`<picture>` を使うもの)もそのまま使えます。
 
-## 毎日の自動同期
+## 自動同期
 
 ```sh
 tokenfire schedule on
 ```
 
-launchd にジョブを登録し、毎日 04:00 に `tokenfire sync --non-interactive` を実行します。その時刻に Mac がスリープしていた場合は、復帰したときに実行されます。予約実行は何も質問せず、gist を新しく作ることもありません。既存の gist を更新するだけです。
+launchd にジョブを登録し、1 日 4 回、06:00、12:00、18:00、22:00 に `tokenfire sync --non-interactive` を実行します。これはダイナミックバッジの空が変わる時刻です。その時刻に Mac がスリープしていた場合は、復帰したときに実行されます。ネットワークの準備ができていなければ、30 秒後、2 分後、5 分後に再試行します。予約実行は何も質問せず、gist を新しく作ることもありません。既存の gist を更新するだけです。
+
+1.0 から更新しましたか? ターミナルで `tokenfire sync` を一度実行する(または `tokenfire schedule on` をもう一度実行する)と、以前の 04:00 の予約が新しい時刻に移ります。
 
 確認方法:
 
@@ -266,10 +285,10 @@ tokenfire status
 | <code>tokenfire&nbsp;sync&nbsp;--yes</code> | 確認なしに公開 gist の作成を許可します |
 | `tokenfire sync --non-interactive` | 予約実行用です。何も質問せず、gist を作りません |
 | <code>tokenfire&nbsp;status</code> | マスコット、レベル、累計、最終同期、gist の連携状態を表示します |
-| `tokenfire snippet [--theme <THEME>]` | README 用スニペットを表示します。テーマ:`scene-card`、`compact`、`kiln-gauge`、`achievement-card` |
+| `tokenfire snippet [--theme <THEME>] [--dynamic]` | README 用スニペットを表示します。テーマ:`scene-card`、`compact`、`kiln-gauge`、`achievement-card`。`--dynamic` を付けると時間帯で変わるバッジを表示します |
 | `tokenfire mascot <tochi\|burnie>` | 次回の同期から使うマスコットを変えます |
 | `tokenfire import-stats --force` | Claude Code の統計スナップショットを取り込み直します(FAQ 参照) |
-| `tokenfire schedule on` / `off` | 毎日 04:00 の自動同期をオン・オフします(macOS) |
+| `tokenfire schedule on` / `off` | 自動同期(06:00、12:00、18:00、22:00)をオン・オフします(macOS) |
 
 ### バッジ gist に置かれるファイル
 
@@ -281,7 +300,8 @@ tokenfire status
 | `achievement-card-light.svg`, `achievement-card-dark.svg` | achievement card |
 | `card-light.svg`, `card-dark.svg` | scene card と同じ(古いスニペット用) |
 | `badge-light.svg`, `badge-dark.svg` | compact と同じ(古いスニペット用) |
-| `profile.json` | `level`、`mascot`、`stage_name`、`total_tokens`、`updated_at` |
+| `scene-card-dynamic.svg`, `compact-dynamic.svg`, `kiln-gauge-dynamic.svg`, `achievement-card-dynamic.svg` | ダイナミックバッジ。空の様子が最終同期の時刻に合わせて変わります |
+| `profile.json` | `level`、`mascot`、`stage_name`、`total_tokens`、`updated_at`、`sky` |
 
 ## プライバシー
 
@@ -313,6 +333,14 @@ flowchart TD
 <br>
 
 > Claude Code は古いセッションログを一定期間で削除します。tokenfire はそれ以前の履歴を残すために `~/.claude/stats-cache.json` を一度だけ取り込みます。このファイルは実際に請求された応答より多く数えることがあります。また、キャッシュトークンも数えており、ふつうはこれがいちばん大きな割合を占めます。
+
+</details>
+
+<details>
+<summary><strong>ダイナミックバッジはいつ変わりますか?</strong></summary>
+<br>
+
+> 予約同期のたびに変わります。コンピューターのタイムゾーンで 06:00(夜明け)、12:00(昼)、18:00(夕暮れ)、22:00(夜)です。空は最終同期の時刻を表すので、同期が実行されたときにだけ変わります。`tokenfire schedule on` を使っていない場合は、最後に手動で同期したときの空のままです。GitHub の画像キャッシュによって、さらに遅れることもあります。
 
 </details>
 
@@ -349,10 +377,10 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>CLI の出力が韓国語なのはなぜですか?</strong></summary>
+<summary><strong>CLI のメッセージの言語は変えられますか?</strong></summary>
 <br>
 
-> 最初のバージョンは作者が自分で使うために作ったからです。英語のメッセージに対応する予定です。
+> tokenfire はシステムの言語に合わせて韓国語か英語で表示し、それ以外の言語では英語で表示します。自分で選ぶときは `TOKENFIRE_LANG=en` または `TOKENFIRE_LANG=ko` を設定します。予約実行では、最後に手動で実行したときの言語を使います。バッジは常に英語です。
 
 </details>
 
@@ -376,3 +404,8 @@ rm -rf ~/.tokenfire
 
 - Apache License, Version 2.0([LICENSE-APACHE](LICENSE-APACHE))
 - MIT license([LICENSE-MIT](LICENSE-MIT))
+
+<p align="center">
+  <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
+  <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
+</p>

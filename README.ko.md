@@ -30,18 +30,17 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg">
-    <img alt="제작자의 실제 tokenfire scene card (매일 갱신)" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg">
-  </picture>
+  <img alt="제작자의 실제 tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg#gh-light-mode-only">
+  <img alt="제작자의 실제 tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg#gh-dark-mode-only">
 </p>
 
 - 내 컴퓨터에 남은 **Claude Code**와 **Codex** 로그에서 토큰을 셉니다.
 - 누적 토큰이 늘면 마스코트가 **11단계**로 자랍니다.
-- **서버도 비용도 없습니다.** 배지는 내 GitHub gist에 올라가고 하루에 한 번 갱신됩니다.
+- **서버도 비용도 없습니다.** 배지는 내 GitHub gist에 올라가고 하루에 네 번 갱신됩니다.
+- **다이나믹 배지**는 시간대를 따라 새벽, 낮, 저녁, 밤으로 바뀝니다.
 - 프롬프트, 코드, 파일 경로는 컴퓨터 밖으로 나가지 않습니다. 무엇이 올라가는지는 [개인정보](#개인정보)에 정리했습니다.
 
-*맨 위 카드는 제작자의 실제 배지이고 매일 갱신됩니다. 아래 갤러리는 예시 데이터로 만들었습니다.*
+*맨 위 카드는 제작자의 실제 배지이고 하루에 네 번 갱신됩니다. 아래 갤러리는 예시 데이터로 만들었습니다.*
 
 ## 목차
 
@@ -50,7 +49,7 @@
 - [설치](#설치)
 - [배지 만들기](#배지-만들기)
 - [프로필 README에 붙이기](#프로필-readme에-붙이기)
-- [매일 자동 동기화](#매일-자동-동기화)
+- [자동 동기화](#자동-동기화)
 - [레벨](#레벨)
 - [명령어](#명령어)
 - [개인정보](#개인정보)
@@ -81,6 +80,18 @@
 
 <img alt="achievement-card" src="assets/readme/achievement-card-burnie-light.svg" width="454">
 
+### 다이나믹 배지
+
+모든 테마는 **다이나믹** 파일(`<theme>-dynamic.svg`)로도 나옵니다. 하늘은 마지막 동기화 시각에 맞춰 바뀌고, 시각은 내 컴퓨터의 시간대를 따릅니다.
+
+| 새벽 (06–12) | 낮 (12–18) |
+|:---:|:---:|
+| <img alt="scene-card at dawn" src="assets/readme/dynamic-dawn.svg" width="400"> | <img alt="scene-card in the day" src="assets/readme/dynamic-day.svg" width="400"> |
+| **저녁 (18–22)** | **밤 (22–06)** |
+| <img alt="scene-card at dusk" src="assets/readme/dynamic-dusk.svg" width="400"> | <img alt="scene-card at night" src="assets/readme/dynamic-night.svg" width="400"> |
+
+일반 라이트·다크 파일은 낮 하늘과 밤 하늘을 쓰므로, 시간대 대신 GitHub의 라이트·다크 모드를 따릅니다.
+
 ### 마스코트
 
 둘 중 하나를 고릅니다. **TOCHI**(토치, 기본값)는 주황 불꽃 소년이고, **BURNIE**(버니)는 리본을 단 파스텔 핑크 불꽃 소녀입니다.
@@ -102,7 +113,7 @@ tokenfire sync --dry-run
 # 4. gist를 만들고 README 스니펫 받기
 tokenfire sync
 
-# 5. 매일 04:00에 자동 갱신 (macOS)
+# 5. 하루에 네 번 자동 갱신 (macOS)
 tokenfire schedule on
 ```
 
@@ -114,7 +125,7 @@ tokenfire schedule on
 
 | 항목 | 필요한 이유 |
 |------|-----------|
-| **macOS** | 매일 자동 동기화에 launchd를 씁니다. 수동 `tokenfire sync`는 CLI가 빌드되는 OS라면 동작하지만, 현재는 macOS에서만 검증했습니다. |
+| **macOS** | 예약 동기화에 launchd를 씁니다. 수동 `tokenfire sync`는 CLI가 빌드되는 OS라면 동작하지만, 현재는 macOS에서만 검증했습니다. |
 | **Rust**&nbsp;(<code>cargo</code>) | tokenfire를 빌드합니다. [rustup.rs](https://rustup.rs/)에서 설치합니다. |
 | **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 업로드할 때마다 `gh`에서 토큰을 받아 쓰고, 토큰을 저장하지 않습니다. [cli.github.com](https://cli.github.com/)에서 설치합니다. |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 사용량 로그를 읽어 올 대상입니다. |
@@ -170,10 +181,10 @@ tokenfire sync
 
 | gist | 공개 범위 | 내용 |
 |------|----------|------|
-| 배지&nbsp;gist | **공개** | 테마 SVG 8장, 예전 이름 별칭 4장, `profile.json` |
+| 배지&nbsp;gist | **공개** | 테마 SVG 8장, 다이나믹 SVG 4장, 예전 이름 별칭 4장, `profile.json` |
 | 원장&nbsp;gist | secret&nbsp;(목록에&nbsp;안&nbsp;보임) | 원장: 날짜별·모델별 토큰 수, 임의로 만든 기기 ID, UTC 오프셋. 기록 백업용입니다. |
 
-마지막에 README에 붙일 `<picture>` 스니펫을 출력합니다.
+마지막에 README에 붙일 스니펫을 출력합니다.
 
 > 한 번 동의한 뒤 스크립트로 돌리고 싶다면 `tokenfire sync --yes`로 묻지 않고 공개 gist 생성을 허락할 수 있습니다.
 
@@ -184,37 +195,45 @@ tokenfire sync
 원하는 테마의 스니펫을 출력합니다.
 
 ```sh
-tokenfire snippet                          # scene card와 compact (예전 파일 이름)
-tokenfire snippet --theme scene-card
+tokenfire snippet                          # scene card
 tokenfire snippet --theme compact
 tokenfire snippet --theme kiln-gauge
 tokenfire snippet --theme achievement-card
+tokenfire snippet --dynamic                # 다이나믹 배지 한 장 (아래 참고)
 ```
 
-출력은 아래와 같습니다. `<picture>` 태그 덕분에 GitHub를 다크 모드로 보는 사람에게는 다크 배지가 보입니다.
+출력은 아래와 같습니다. GitHub는 라이트 모드에서 첫 줄을, 다크 모드에서 둘째 줄을 보여 주고, 보는 사람이 배지를 누르면 이미지가 열립니다.
 
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dark.svg">
-  <img alt="tokenfire: Lv.6 Beaconfire, 85,947,277,800 tokens burned" src="https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-light.svg">
-</picture>
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
 ```
 
-나중에 테마를 바꾸려면 두 URL의 `scene-card`를 다른 테마 이름으로 바꾸면 됩니다. 다시 동기화할 필요는 없습니다.
+시간대를 따라 바뀌는 배지가 좋다면 `tokenfire snippet --dynamic`을 실행합니다. 한 줄만 출력합니다.
+
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dynamic.svg)
+```
+
+나중에 테마를 바꾸려면 URL의 `scene-card`를 다른 테마 이름으로 바꾸면 됩니다. 다시 동기화할 필요는 없습니다.
 
 참고:
 
 - URL에 커밋 해시를 넣지 말고 `/raw/<파일 이름>` 형태를 유지합니다. 그래야 항상 최신 배지를 가리킵니다.
-- 더 작게 보이게 하려면 `<img>` 태그에 `width="420"`을 붙입니다.
-- `alt` 문구는 붙여 넣은 시점의 값으로 고정됩니다. 새 값이 필요하면 `tokenfire snippet`을 다시 실행합니다.
+- 끝의 `#gh-light-mode-only`와 `#gh-dark-mode-only`를 지우지 않습니다. 없으면 두 이미지가 모두 보입니다.
+- 더 작게 보이게 하려면 HTML 태그로 바꿉니다. 예: `<img src="…/scene-card-light.svg#gh-light-mode-only" width="420">`
+- 대체 텍스트는 붙여 넣은 시점의 값으로 고정됩니다. 새 값이 필요하면 `tokenfire snippet`을 다시 실행합니다.
+- 1.0 버전의 스니펫(`<picture>` 사용)도 그대로 동작합니다.
 
-## 매일 자동 동기화
+## 자동 동기화
 
 ```sh
 tokenfire schedule on
 ```
 
-launchd에 작업을 등록해 매일 04:00에 `tokenfire sync --non-interactive`를 실행합니다. 그 시각에 Mac이 잠자기 상태였다면 깨어날 때 실행됩니다. 예약 실행은 아무것도 묻지 않고 gist를 새로 만들지도 않으며, 이미 있는 gist만 갱신합니다.
+launchd에 작업을 등록해 하루에 네 번, 06:00, 12:00, 18:00, 22:00에 `tokenfire sync --non-interactive`를 실행합니다. 다이나믹 배지의 하늘이 바뀌는 시각입니다. 그 시각에 Mac이 잠자기 상태였다면 깨어날 때 실행됩니다. 네트워크가 아직 준비되지 않았다면 30초, 2분, 5분 뒤에 다시 시도합니다. 예약 실행은 아무것도 묻지 않고 gist를 새로 만들지도 않으며, 이미 있는 gist만 갱신합니다.
+
+1.0에서 업데이트했다면 터미널에서 `tokenfire sync`를 한 번 실행합니다(또는 `tokenfire schedule on`을 다시 실행합니다). 예전 04:00 예약이 새 시각으로 옮겨집니다.
 
 확인 방법:
 
@@ -264,10 +283,10 @@ tokenfire status
 | <code>tokenfire&nbsp;sync&nbsp;--yes</code> | 묻지 않고 공개 gist 생성을 허락합니다 |
 | `tokenfire sync --non-interactive` | 예약 실행용입니다. 아무것도 묻지 않고 gist를 만들지 않습니다 |
 | <code>tokenfire&nbsp;status</code> | 마스코트, 레벨, 누적 토큰, 마지막 동기화, gist 연결 여부를 보여 줍니다 |
-| `tokenfire snippet [--theme <테마>]` | README 스니펫을 출력합니다. 테마: `scene-card`, `compact`, `kiln-gauge`, `achievement-card` |
+| `tokenfire snippet [--theme <테마>] [--dynamic]` | README 스니펫을 출력합니다. 테마: `scene-card`, `compact`, `kiln-gauge`, `achievement-card`. `--dynamic`은 시간대 배지를 출력합니다 |
 | `tokenfire mascot <tochi\|burnie>` | 다음 동기화부터 쓸 마스코트를 바꿉니다 |
 | `tokenfire import-stats --force` | Claude Code 통계 스냅샷을 다시 가져옵니다 (자주 묻는 질문 참고) |
-| `tokenfire schedule on` / `off` | 매일 04:00 자동 동기화를 켜거나 끕니다 (macOS) |
+| `tokenfire schedule on` / `off` | 예약 동기화(06:00, 12:00, 18:00, 22:00)를 켜거나 끕니다 (macOS) |
 
 ### 배지 gist에 올라가는 파일
 
@@ -279,7 +298,8 @@ tokenfire status
 | `achievement-card-light.svg`, `achievement-card-dark.svg` | achievement card |
 | `card-light.svg`, `card-dark.svg` | scene card와 같음 (예전 스니펫 호환용) |
 | `badge-light.svg`, `badge-dark.svg` | compact와 같음 (예전 스니펫 호환용) |
-| `profile.json` | `level`, `mascot`, `stage_name`, `total_tokens`, `updated_at` |
+| `scene-card-dynamic.svg`, `compact-dynamic.svg`, `kiln-gauge-dynamic.svg`, `achievement-card-dynamic.svg` | 다이나믹 배지. 하늘은 마지막 동기화 시각을 따릅니다. |
+| `profile.json` | `level`, `mascot`, `stage_name`, `total_tokens`, `updated_at`, `sky` |
 
 ## 개인정보
 
@@ -311,6 +331,14 @@ flowchart TD
 <br>
 
 > Claude Code는 오래된 세션 로그를 일정 기간이 지나면 지웁니다. tokenfire는 그 이전 기록을 남기기 위해 `~/.claude/stats-cache.json`을 한 번 가져옵니다. 이 파일은 실제로 청구된 응답보다 많이 셀 수 있습니다. 또한 캐시 토큰도 함께 세는데, 보통 캐시 토큰이 가장 큰 비중을 차지합니다.
+
+</details>
+
+<details>
+<summary><strong>다이나믹 배지는 언제 바뀌나요?</strong></summary>
+<br>
+
+> 예약 동기화 때마다 바뀝니다. 내 컴퓨터의 시간대로 06:00(새벽), 12:00(낮), 18:00(저녁), 22:00(밤)입니다. 하늘은 마지막 동기화 시각을 보여 주므로, 동기화가 돌 때만 바뀝니다. `tokenfire schedule on`을 켜지 않았다면 마지막으로 직접 동기화한 때의 하늘이 유지됩니다. GitHub의 이미지 캐시 때문에 따로 늦어질 수도 있습니다.
 
 </details>
 
@@ -347,10 +375,10 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>CLI 출력이 왜 한국어인가요?</strong></summary>
+<summary><strong>CLI 메시지 언어를 바꿀 수 있나요?</strong></summary>
 <br>
 
-> 첫 버전은 제작자가 직접 쓰려고 만들었기 때문입니다. 영어 메시지를 지원할 계획입니다.
+> tokenfire는 시스템 언어에 따라 한국어나 영어로 출력하고, 그 밖의 언어에서는 영어로 출력합니다. 직접 고르려면 `TOKENFIRE_LANG=en`이나 `TOKENFIRE_LANG=ko`를 지정합니다. 예약 실행은 마지막으로 직접 실행했을 때의 언어를 씁니다. 배지는 항상 영어입니다.
 
 </details>
 
@@ -374,3 +402,8 @@ rm -rf ~/.tokenfire
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
 - MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+<p align="center">
+  <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
+  <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
+</p>

@@ -30,18 +30,17 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg">
-    <img alt="作者實際的 tokenfire scene card(每天更新)" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg">
-  </picture>
+  <img alt="作者實際的 tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg#gh-light-mode-only">
+  <img alt="作者實際的 tokenfire scene card" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg#gh-dark-mode-only">
 </p>
 
 - 從本機保留的 **Claude Code** 與 **Codex** 紀錄檔統計 token。
 - 累計 token 增加時,吉祥物會經歷 **11 個等級**的成長。
-- **不需要伺服器,完全免費。** 徽章存放在你自己的 GitHub gist,每天更新一次。
+- **不需要伺服器,完全免費。** 徽章存放在你自己的 GitHub gist,每天更新四次。
+- **動態徽章**會跟著時段變化:清晨、白天、黃昏與夜晚。
 - 提示詞、程式碼和檔案路徑絕不會離開你的電腦。實際上傳了哪些內容,請見[隱私](#隱私)。
 
-*最上方的卡片是作者實際的徽章,每天更新。下方的展示使用範例資料。*
+*最上方的卡片是作者實際的徽章,每天更新四次。下方的展示使用範例資料。*
 
 > 本譯文以英文版為基礎。如有出入,以[英文版](README.md)為準。
 
@@ -52,7 +51,7 @@
 - [安裝](#安裝)
 - [產生徽章](#產生徽章)
 - [加到個人頁面 README](#加到個人頁面-readme)
-- [每日自動同步](#每日自動同步)
+- [自動同步](#自動同步)
 - [等級](#等級)
 - [指令](#指令)
 - [隱私](#隱私)
@@ -83,6 +82,18 @@
 
 <img alt="achievement-card" src="assets/readme/achievement-card-burnie-light.svg" width="454">
 
+### 動態徽章
+
+每種主題也都有**動態**版本的檔案(`<theme>-dynamic.svg`)。它的天空會依上次同步的時間改變,時間以你電腦的時區為準。
+
+| 清晨(06–12) | 白天(12–18) |
+|:---:|:---:|
+| <img alt="清晨的 scene-card" src="assets/readme/dynamic-dawn.svg" width="400"> | <img alt="白天的 scene-card" src="assets/readme/dynamic-day.svg" width="400"> |
+| **黃昏(18–22)** | **夜晚(22–06)** |
+| <img alt="黃昏的 scene-card" src="assets/readme/dynamic-dusk.svg" width="400"> | <img alt="夜晚的 scene-card" src="assets/readme/dynamic-night.svg" width="400"> |
+
+一般的淺色與深色檔案分別使用白天與夜晚的天空,所以會跟著 GitHub 的淺色與深色模式切換。
+
 ### 吉祥物
 
 二選一。**TOCHI**(預設)是橘色火焰男孩,**BURNIE** 是戴著蝴蝶結的粉彩色火焰女孩。
@@ -104,7 +115,7 @@ tokenfire sync --dry-run
 # 4. 建立 gist 並取得 README 程式碼片段
 tokenfire sync
 
-# 5. 每天 04:00 自動更新(macOS)
+# 5. 每天自動更新四次(macOS)
 tokenfire schedule on
 ```
 
@@ -116,7 +127,7 @@ tokenfire schedule on
 
 | 項目 | 用途 |
 |------|------|
-| **macOS** | 每日自動同步使用 launchd。手動執行 `tokenfire sync` 在能編譯 CLI 的作業系統上都可以,但目前只在 macOS 上測試過。 |
+| **macOS** | 排程同步使用 launchd。手動執行 `tokenfire sync` 在能編譯 CLI 的作業系統上都可以,但目前只在 macOS 上測試過。 |
 | **Rust**&nbsp;(<code>cargo</code>) | 用來編譯 tokenfire。請從 [rustup.rs](https://rustup.rs/) 安裝。 |
 | **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上傳時向 `gh` 取得 token,且從不儲存 token。請從 [cli.github.com](https://cli.github.com/) 安裝。 |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 用量紀錄檔的來源。 |
@@ -172,10 +183,10 @@ tokenfire 會在你的帳號下建立兩個 gist:
 
 | gist | 公開範圍 | 內容 |
 |------|----------|------|
-| 徽章&nbsp;gist | **公開** | 8 個主題 SVG、4 個舊檔名別名、`profile.json` |
+| 徽章&nbsp;gist | **公開** | 8 個主題 SVG、4 個動態 SVG、4 個舊檔名別名、`profile.json` |
 | 帳本&nbsp;gist | secret(不會顯示在清單中) | 帳本:依日期與模型統計的 token 數、隨機產生的裝置 ID、UTC 時差。用來備份歷史紀錄。 |
 
-最後會輸出可貼到 README 的 `<picture>` 程式碼片段。
+最後會輸出可貼到 README 的程式碼片段。
 
 > 已經同意過一次、想用腳本執行?`tokenfire sync --yes` 可以不經詢問直接允許建立公開 gist。
 
@@ -186,37 +197,45 @@ tokenfire 會在你的帳號下建立兩個 gist:
 輸出你想用的主題的程式碼片段:
 
 ```sh
-tokenfire snippet                          # scene card 與 compact(舊檔名)
-tokenfire snippet --theme scene-card
+tokenfire snippet                          # scene card
 tokenfire snippet --theme compact
 tokenfire snippet --theme kiln-gauge
 tokenfire snippet --theme achievement-card
+tokenfire snippet --dynamic                # 一個動態徽章(見下方)
 ```
 
-輸出如下。透過 `<picture>` 標籤,使用 GitHub 深色模式的訪客會看到深色徽章。
+輸出如下。GitHub 在淺色模式下顯示第一行、在深色模式下顯示第二行,訪客點擊徽章即可開啟圖片。
 
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg">
-  <img alt="tokenfire: Lv.6 Beaconfire, 85,947,277,800 tokens burned" src="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg">
-</picture>
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
 ```
 
-之後想換主題,只要把兩個 URL 中的 `scene-card` 換成其他主題名稱即可,不需要重新同步。
+想用跟著時段變化的徽章?`tokenfire snippet --dynamic` 只會輸出一行:
+
+```md
+![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)
+```
+
+之後想換主題,只要把 URL 中的 `scene-card` 換成其他主題名稱即可,不需要重新同步。
 
 小提醒:
 
 - URL 不要帶 commit 雜湊,維持 `/raw/<檔名>` 的形式,徽章就會一直指向最新版本。
-- 想顯示得小一點,可以在 `<img>` 標籤加上 `width="420"`。
-- `alt` 文字會固定為貼上當下的值。需要新的值時,重新執行 `tokenfire snippet` 即可。
+- 請保留結尾的 `#gh-light-mode-only` 與 `#gh-dark-mode-only`。少了它們,訪客會同時看到兩張圖片。
+- 想顯示得小一點,可以改用 HTML 標籤,例如 `<img src="…/scene-card-light.svg#gh-light-mode-only" width="420">`。
+- alt 文字會固定為貼上當下的值。需要新的值時,重新執行 `tokenfire snippet` 即可。
+- 1.0 版的程式碼片段(使用 `<picture>`)仍然可以正常使用。
 
-## 每日自動同步
+## 自動同步
 
 ```sh
 tokenfire schedule on
 ```
 
-這會在 launchd 註冊一個工作,每天 04:00 執行 `tokenfire sync --non-interactive`。如果那時 Mac 正在睡眠,會在喚醒後執行。排程執行不會詢問任何問題,也不會新建 gist,只會更新現有的 gist。
+這會在 launchd 註冊一個工作,每天在 06:00、12:00、18:00 與 22:00 執行 `tokenfire sync --non-interactive`,共四次。這些正是動態徽章的天空切換的時間。如果其中某個時間 Mac 正在睡眠,會在喚醒後執行。如果網路還沒準備好,會在 30 秒、2 分鐘、5 分鐘後重試。排程執行不會詢問任何問題,也不會新建 gist,只會更新現有的 gist。
+
+從 1.0 升級?請在終端機執行一次 `tokenfire sync`(或再執行一次 `tokenfire schedule on`),舊的 04:00 排程就會改成新的時間。
 
 確認方式:
 
@@ -266,10 +285,10 @@ tokenfire status
 | <code>tokenfire&nbsp;sync&nbsp;--yes</code> | 不經詢問直接允許建立公開 gist |
 | `tokenfire sync --non-interactive` | 供排程執行使用。不詢問任何問題,也不建立 gist |
 | <code>tokenfire&nbsp;status</code> | 顯示吉祥物、等級、累計量、上次同步時間,以及是否已連結 gist |
-| `tokenfire snippet [--theme <THEME>]` | 輸出 README 程式碼片段。主題:`scene-card`、`compact`、`kiln-gauge`、`achievement-card` |
+| `tokenfire snippet [--theme <THEME>] [--dynamic]` | 輸出 README 程式碼片段。主題:`scene-card`、`compact`、`kiln-gauge`、`achievement-card`。`--dynamic` 會輸出跟著時段變化的徽章 |
 | `tokenfire mascot <tochi\|burnie>` | 變更下次同步使用的吉祥物 |
 | `tokenfire import-stats --force` | 重新匯入 Claude Code 統計快照(見常見問題) |
-| `tokenfire schedule on` / `off` | 開啟或關閉每天 04:00 的自動同步(macOS) |
+| `tokenfire schedule on` / `off` | 開啟或關閉排程同步(06:00、12:00、18:00、22:00)(macOS) |
 
 ### 徽章 gist 中的檔案
 
@@ -281,7 +300,8 @@ tokenfire status
 | `achievement-card-light.svg`, `achievement-card-dark.svg` | achievement card |
 | `card-light.svg`, `card-dark.svg` | 與 scene card 相同(相容舊的程式碼片段) |
 | `badge-light.svg`, `badge-dark.svg` | 與 compact 相同(相容舊的程式碼片段) |
-| `profile.json` | `level`、`mascot`、`stage_name`、`total_tokens`、`updated_at` |
+| `scene-card-dynamic.svg`, `compact-dynamic.svg`, `kiln-gauge-dynamic.svg`, `achievement-card-dynamic.svg` | 動態徽章。天空會跟著上次同步的時間變化 |
+| `profile.json` | `level`、`mascot`、`stage_name`、`total_tokens`、`updated_at`、`sky` |
 
 ## 隱私
 
@@ -313,6 +333,14 @@ flowchart TD
 <br>
 
 > Claude Code 會在一段時間後刪除舊的工作階段紀錄。為了保留更早的歷史,tokenfire 會一次性匯入 `~/.claude/stats-cache.json`。這個檔案統計的數量可能比實際計費的回應多。另外快取 token 也會計入,而它通常佔最大比例。
+
+</details>
+
+<details>
+<summary><strong>動態徽章什麼時候會變?</strong></summary>
+<br>
+
+> 每次排程同步時:06:00(清晨)、12:00(白天)、18:00(黃昏)與 22:00(夜晚),以你電腦的時區為準。天空顯示的是上次同步的時間,所以只有在同步執行時才會改變。沒有執行 `tokenfire schedule on` 的話,會維持上次手動同步時的天空。GitHub 的圖片快取也可能帶來額外的延遲。
 
 </details>
 
@@ -349,10 +377,10 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>為什麼 CLI 輸出是韓文?</strong></summary>
+<summary><strong>可以變更 CLI 訊息的語言嗎?</strong></summary>
 <br>
 
-> 第一個版本是作者為了自己使用而做的。預計會支援英文訊息。
+> tokenfire 會依系統語言輸出韓文或英文,其他語言一律使用英文。想自己指定的話,請設定 `TOKENFIRE_LANG=en` 或 `TOKENFIRE_LANG=ko`。排程執行會沿用上次手動執行時的語言。徽章一律是英文。
 
 </details>
 
@@ -376,3 +404,8 @@ rm -rf ~/.tokenfire
 
 - Apache License, Version 2.0([LICENSE-APACHE](LICENSE-APACHE))
 - MIT license([LICENSE-MIT](LICENSE-MIT))
+
+<p align="center">
+  <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
+  <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
+</p>
