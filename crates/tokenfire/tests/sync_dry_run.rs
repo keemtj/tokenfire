@@ -216,7 +216,7 @@ fn plain_output_has_no_escape() {
     assert!(!output.stderr.contains(&0x1b));
     assert!(String::from_utf8(output.stdout)
         .unwrap()
-        .contains("동기화를 완료했습니다."));
+        .starts_with("미리 보기: Lv."));
     assert!(String::from_utf8(output.stderr).unwrap().contains("경고:"));
 }
 

@@ -28,9 +28,10 @@ use crate::gist::{
 use crate::i18n::{self, Lang};
 use crate::paths::Paths;
 use crate::retry::{with_retry_in, RETRY_DELAYS};
-use crate::schedule::{refresh_with_lang, InstallOutcome};
+use crate::schedule::{self, refresh_with_lang, InstallOutcome};
 use crate::snippet::{alt_text, pair_snippet};
 use crate::ui::Ui;
+use crate::ui_header::HeaderInfo;
 
 const LEDGER_SCHEMA_VERSION: u32 = 1;
 const BADGE_DAYS: usize = 365;
@@ -400,24 +401,29 @@ pub fn run_sync_with_lang(paths: &Paths, opts: &SyncOptions, lang: Lang) -> Resu
         (ui, stderr)
     };
     let log_lang = if opts.non_interactive { Lang::Ko } else { lang };
-    ui.line(&localized_log_start(
-        log_lang,
-        opts.now,
-        opts.non_interactive,
-        opts.dry_run,
-    ));
+    let timestamped = opts.non_interactive || (!ui.style && !opts.dry_run);
+    if timestamped {
+        ui.line(&localized_log_start(
+            log_lang,
+            opts.now,
+            opts.non_interactive,
+            opts.dry_run,
+        ));
+    }
     let result = run_sync_inner(paths, opts, &ui, &stderr);
-    let line = localized_log_end(
-        log_lang,
-        Local::now(),
-        result
-            .as_ref()
-            .map(|_| ())
-            .map_err(|e| e.localized(log_lang)),
-    );
-    match &result {
-        Ok(()) => ui.line(&line),
-        Err(_) => stderr.line(&line),
+    if timestamped {
+        let line = localized_log_end(
+            log_lang,
+            Local::now(),
+            result
+                .as_ref()
+                .map(|_| ())
+                .map_err(|e| e.localized(log_lang)),
+        );
+        match &result {
+            Ok(()) => ui.line(&line),
+            Err(_) => stderr.line(&line),
+        }
     }
     result
 }
@@ -540,10 +546,6 @@ fn run_sync_inner(
     if lang_changed || cfg.github_login != previous_login || show_dynamic_notice {
         cfg.save(paths)?;
     }
-    if show_dynamic_notice {
-        ui.line(i18n::dynamic_notice(lang));
-    }
-
     let outputs = run(&lock, paths, &cfg, opts.now, StatsImport::Auto, lang)?;
     let (rendered, report) = &outputs;
     let out_dir = match (&opts.out_dir, opts.dry_run) {
@@ -554,9 +556,44 @@ fn run_sync_inner(
     if let Some(dir) = &out_dir {
         write_outputs(&lock, dir, rendered)?;
     }
-    show_report(report, ui, stderr);
-    if let Some(dir) = &out_dir {
-        ui.ok(&i18n::outputs_saved(lang, dir.display()));
+    if opts.dry_run && !opts.non_interactive {
+        ui.preview(&HeaderInfo::new(cfg.mascot, report.total_tokens, None));
+        if let Some(dir) = &out_dir {
+            ui.text(&i18n::preview_saved(lang, dir.display()));
+        }
+        show_warnings(report, stderr);
+        if show_dynamic_notice {
+            ui.text(i18n::dynamic_notice(lang));
+        }
+        return Ok(());
+    }
+    if ui.style {
+        ui.header(&HeaderInfo::new(
+            cfg.mascot,
+            report.total_tokens,
+            cfg.github_login.clone(),
+        ));
+        ui.line("");
+    }
+    if show_dynamic_notice {
+        ui.text(i18n::dynamic_notice(lang));
+    }
+    if ui.style {
+        ui.step(&i18n::logs_read_step(
+            lang,
+            report.files,
+            report.skipped_lines,
+        ));
+        ui.step(i18n::badges_rendered(lang));
+        if let Some(dir) = &opts.out_dir {
+            ui.text(&i18n::outputs_saved(lang, dir.display()));
+        }
+        show_warnings(report, stderr);
+    } else {
+        show_report(report, ui, stderr);
+        if let Some(dir) = &out_dir {
+            ui.ok(&i18n::outputs_saved(lang, dir.display()));
+        }
     }
     if !opts.dry_run {
         let upload_result = gist
@@ -571,6 +608,10 @@ fn run_sync_inner(
             }
         }
         upload_result?;
+        if ui.style {
+            ui.line("");
+            show_schedule(ui, stderr);
+        }
     }
     Ok(())
 }
@@ -583,8 +624,31 @@ pub fn consent_text(login: &str) -> String {
 /// 계정과 공개 범위를 설명하고 `y`를 받았을 때만 true다.
 fn confirm_gists(login: &str, ui: &Ui) -> bool {
     let consent = i18n::consent(ui.lang(), login);
-    ui.notice(&consent.lines().collect::<Vec<_>>());
-    ui.prompt_yes_no(i18n::create_gists_question(ui.lang()))
+    if ui.style {
+        ui.line("");
+    }
+    ui.notice(
+        i18n::consent_title(ui.lang()),
+        &consent.lines().collect::<Vec<_>>(),
+    );
+    let confirmed = ui.prompt_yes_no(i18n::create_gists_question(ui.lang()));
+    if ui.style {
+        ui.line("");
+    }
+    confirmed
+}
+
+fn show_schedule(ui: &Ui, stderr: &Ui) {
+    let lang = ui.lang();
+    match schedule::status_with_lang(lang) {
+        Ok(schedule::ScheduleStatus::Off) => ui.clock(i18n::schedule_off(lang)),
+        Ok(schedule::ScheduleStatus::Current) => {
+            let next = schedule::next_run(Local::now());
+            ui.clock(&i18n::schedule_next(lang, next.format("%H:%M")));
+        }
+        Ok(schedule::ScheduleStatus::NeedsUpdate) => ui.hint(i18n::schedule_needs_update(lang)),
+        Err(error) => stderr.warn(&i18n::schedule_refresh_failed(lang, error)),
+    }
 }
 
 /// 결과물을 gist에 올린다. 잠금을 쥔 채로만 부를 수 있다.
@@ -685,15 +749,18 @@ fn upload(
     } else {
         i18n::gist_updated(lang)
     });
-    if created_public {
+    if created_public || ui.style {
         if let (Some(id), Some(login)) = (&cfg.public_gist_id, &cfg.github_login) {
             let alt = alt_text(
                 report.level,
                 report.stage_name,
                 &format_commas(report.total_tokens),
             );
+            if ui.style {
+                ui.line("");
+            }
             ui.snippet(&pair_snippet(login, id, &alt, Theme::SceneCard.slug()));
-            ui.line(i18n::more_snippets(lang));
+            ui.hint(i18n::more_snippets(lang));
         }
     }
     Ok(())
@@ -713,14 +780,18 @@ pub fn print_report_with_lang(report: &SyncReport, lang: Lang) {
 
 fn show_report(report: &SyncReport, ui: &Ui, stderr: &Ui) {
     let lang = ui.lang();
-    ui.line(&i18n::sync_total(
+    ui.text(&i18n::sync_total(
         lang,
         report.level,
         report.stage_name,
         &format_commas(report.total_tokens),
     ));
-    ui.step(&i18n::logs_read(lang, report.files, report.skipped_lines));
+    ui.text(&i18n::logs_read(lang, report.files, report.skipped_lines));
+    show_warnings(report, stderr);
+}
+
+fn show_warnings(report: &SyncReport, stderr: &Ui) {
     for w in &report.warnings {
-        stderr.warn(&i18n::warning(lang, w));
+        stderr.warn(&i18n::warning(stderr.lang(), w));
     }
 }

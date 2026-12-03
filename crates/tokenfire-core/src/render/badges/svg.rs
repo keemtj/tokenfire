@@ -239,10 +239,7 @@ fn draw_lettering(parent: &mut Element, x: i32, y: i32, text: &str, color: &str,
     let descender = text.contains(',');
     let blank = "0".repeat(font.cell[0] as usize);
     let spacer = "0".repeat(font.spacing as usize);
-    let glyphs: Vec<_> = text
-        .chars()
-        .map(|ch| (ch, &font.glyphs[&ch]))
-        .collect();
+    let glyphs: Vec<_> = text.chars().map(|ch| (ch, &font.glyphs[&ch])).collect();
     let rows = (0..font.cell[1] as usize + usize::from(descender)).map(|row| {
         let mut line = String::new();
         for (index, (ch, glyph)) in glyphs.iter().enumerate() {

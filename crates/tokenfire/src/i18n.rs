@@ -140,9 +140,18 @@ messages! {
     force_required: "기존 스냅샷을 덮어쓰려면 --force를 함께 지정해 주세요.", "Use --force to overwrite the existing snapshot.";
     snapshot_imported: "통계 스냅샷을 다시 가져왔습니다.", "Stats snapshot reimported.";
     welcome_empty: "아직 동기화하지 않았습니다.", "No sync yet.";
-    welcome_sync: "tokenfire sync     배지를 만들고 동기화합니다.", "tokenfire sync     Create and sync your badges.";
-    welcome_snippet: "tokenfire snippet  README 스니펫을 다시 출력합니다.", "tokenfire snippet  Print the README snippet again.";
-    welcome_help: "tokenfire --help   명령 사용법을 확인합니다.", "tokenfire --help   Show command help.";
+    welcome_sync: "tokenfire sync  ·  사용량 동기화", "tokenfire sync  ·  Sync token usage";
+    welcome_snippet: "tokenfire snippet  ·  README 스니펫 복사", "tokenfire snippet  ·  Copy the README snippet";
+    welcome_help: "tokenfire --help  ·  명령 목록", "tokenfire --help  ·  List commands";
+    device_label: "기기", "Device";
+    last_sync_label: "마지막 동기화", "Last sync";
+    next_sync_label: "다음 자동 동기화", "Next scheduled sync";
+    public_gist_label: "공개 gist", "Public gist";
+    mascot_label: "마스코트", "Mascot";
+    snapshot_label: "통계 스냅샷", "Stats snapshot";
+    none: "없음", "None";
+    connected: "연결됨", "Connected";
+    snapshot_date(date: impl Display = "2026-12-03"): "{date} 기준으로 가져옴", "Imported through {date}";
     device(label: &str = "example"): "기기: {label}", "Device: {label}";
     missing_ledger_status: "아직 동기화한 적이 없습니다. `tokenfire sync --dry-run`으로 먼저 확인해 보세요.",
         "No sync yet. Try `tokenfire sync --dry-run` first.";
@@ -155,6 +164,10 @@ messages! {
         "No public gist is linked. Run `tokenfire sync` to create one.";
     snippet_missing_ledger: "동기화 기록이 없습니다. 먼저 `tokenfire sync`를 실행해 주세요.",
         "No sync history. Run `tokenfire sync` first.";
+    no_linked_gist: "연결된 공개 gist가 없습니다.", "No public gist is linked.";
+    link_gist_hint: "tokenfire sync를 실행해 gist를 만들어 주세요.", "Run tokenfire sync to create a gist.";
+    snippet_title: "README 스니펫", "README snippet";
+    snippet_copy_hint: "복사: tokenfire snippet | pbcopy", "Copy: tokenfire snippet | pbcopy";
 
     schedule_installed: "하루 4번(06·12·18·22시) 자동 동기화를 켰습니다.", "Scheduled sync enabled for 06:00, 12:00, 18:00, and 22:00.";
     schedule_already_current: "자동 동기화가 이미 켜져 있습니다.", "Scheduled sync is already enabled.";
@@ -164,6 +177,7 @@ messages! {
     schedule_needs_update: "자동 동기화 시각을 갱신하려면 `tokenfire schedule on`을 실행해 주세요.",
         "Run `tokenfire schedule on` to update your sync schedule.";
     next_run(time: impl Display = "06:00"): "다음 실행: {time}", "Next run: {time}";
+    schedule_next(time: impl Display = "06:00"): "자동 동기화 켜짐 · 다음 실행: {time}", "Scheduled sync enabled · Next run: {time}";
     next_date_failed: "다음 실행 날짜를 계산할 수 없습니다.", "Could not calculate the date of the next run.";
     missing_home: "홈 폴더를 찾지 못했습니다.", "Could not find the home directory.";
     missing_user_id: "사용자 ID를 확인하지 못했습니다.", "Could not determine the user ID.";
@@ -200,6 +214,12 @@ messages! {
         "[{stamp}] 동기화에 실패했습니다: {detail}", "[{stamp}] Sync failed: {detail}";
     dynamic_notice: "다이나믹 배지 4장이 공개 gist에 추가로 올라갑니다.", "Four dynamic badges will be added to your public gist.";
     outputs_saved(path: impl Display = "out"): "카드와 프로필을 {path}에 저장했습니다.", "Saved badges and profile to {path}.";
+    preview_label: "미리 보기", "Preview";
+    preview_saved(path: impl Display = "out"): "저장 위치: {path}", "Saved to: {path}";
+    badges_rendered: "카드를 그렸습니다.", "Rendered badges.";
+    stats_read: "통계 파일을 읽었습니다.", "Read the stats file.";
+    stats_badges_rendered: "카드와 프로필을 다시 그렸습니다.", "Rendered the badges and profile again.";
+    consent_title: "gist 생성 안내", "Gist creation";
     consent(login: &str = "tokenfire"):
         "GitHub 계정 @{login}에 gist를 만듭니다.\n\
          1) 배지용 공개 gist: 배지 SVG 16장과 profile.json(마스코트, 레벨, 단계 이름, 누적 전체 토큰, 갱신 시각, 하늘)이 올라가며, 주소를 아는 누구나 볼 수 있습니다.\n\
@@ -221,6 +241,7 @@ messages! {
     sync_total(level: u8 = 5, stage: &str = "Hearthlight", total: &str = "34,567,890,123"):
         "Lv.{level} ({stage}), 누적 전체 토큰 {total}", "Lv.{level} ({stage}), {total} all-time tokens";
     logs_read(files: usize = 1, skipped: usize = 0): "읽은 로그 파일 {files}개, 건너뛴 줄 {skipped}줄", "Log files read: {files}. Lines skipped: {skipped}.";
+    logs_read_step(files: usize = 1, skipped: usize = 0): "로그를 읽었습니다. · 파일 {files}개 · 건너뛴 줄 {skipped}줄", "Read logs · {files} files · {skipped} lines skipped";
     unreadable_logs(count: usize = 1): "읽지 못한 로그 파일이 {count}개 있어 건너뛰었습니다.", "Unreadable log files skipped: {count}.";
     snapshot_load_failed(detail: impl Display = "example"): "통계 스냅샷을 가져오지 못했습니다: {detail}", "Could not import the stats snapshot: {detail}";
 

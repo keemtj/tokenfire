@@ -16,6 +16,7 @@ use tokenfire::sync::{
     SyncLock, SyncOptions,
 };
 use tokenfire::ui::Ui;
+use tokenfire::ui_header::HeaderInfo;
 use tokenfire_core::cache::MessageCache;
 use tokenfire_core::collect::claude::{claude_log_files, parse_claude_file};
 use tokenfire_core::ledger::{all_time, build_days, DeviceLedger};
@@ -93,6 +94,17 @@ enum DebugCommand {
     CompareStats,
 }
 
+enum CommandError {
+    Message(String),
+    MissingPublicGist,
+}
+
+impl From<String> for CommandError {
+    fn from(message: String) -> Self {
+        Self::Message(message)
+    }
+}
+
 fn cli_lang() -> Lang {
     static LANG: OnceLock<Lang> = OnceLock::new();
     *LANG.get_or_init(Lang::system)
@@ -147,14 +159,20 @@ fn main() -> ExitCode {
     });
     match result {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            let stderr = Ui::stderr();
+        Err(error) => {
+            let stderr = Ui::stderr().with_lang(lang);
             let stderr = if scheduled {
                 stderr.without_style()
             } else {
                 stderr
             };
-            stderr.error(&i18n::error(lang, message));
+            match error {
+                CommandError::Message(message) => stderr.error(&message),
+                CommandError::MissingPublicGist => {
+                    stderr.error(i18n::no_linked_gist(lang));
+                    stderr.hint(i18n::link_gist_hint(lang));
+                }
+            }
             ExitCode::FAILURE
         }
     }
@@ -176,12 +194,12 @@ fn remember_lang(paths: &Paths, lang: Lang) -> Result<(), String> {
     Ok(())
 }
 
-fn run(cli: Cli, paths: &Paths, ui: &Ui) -> Result<(), String> {
+fn run(cli: Cli, paths: &Paths, ui: &Ui) -> Result<(), CommandError> {
     let lang = ui.lang();
     let Some(command) = cli.command else {
-        return welcome(paths, ui);
+        return welcome(paths, ui).map_err(Into::into);
     };
-    match command {
+    let result = match command {
         Command::Sync {
             dry_run,
             out,
@@ -198,19 +216,29 @@ fn run(cli: Cli, paths: &Paths, ui: &Ui) -> Result<(), String> {
             run_sync_with_lang(paths, &opts, lang).map_err(|e| e.localized(lang))
         }
         Command::Status => status(paths, ui),
-        Command::Snippet { theme, dynamic } => snippet(paths, theme, dynamic, ui),
+        Command::Snippet { theme, dynamic } => return snippet(paths, theme, dynamic, ui),
         Command::Mascot { mascot } => {
             let _lock = SyncLock::acquire(paths).map_err(|e| e.localized(lang))?;
             let mut cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
             cfg.mascot = mascot;
             cfg.set_lang(lang);
             cfg.save(paths).map_err(|e| e.to_string())?;
-            ui.ok(&i18n::mascot_changed(lang, mascot.name()));
+            if ui.style {
+                let level = stored_ledger(paths, &cfg)
+                    .ok()
+                    .flatten()
+                    .map_or(0, |ledger| level_for(all_time(&ledger).total()));
+                ui.mascot_icon(mascot, level);
+            }
+            ui.ok(&i18n::mascot_changed(
+                lang,
+                &mascot.name().to_ascii_lowercase(),
+            ));
             Ok(())
         }
         Command::ImportStats { force } => {
             if !force {
-                return Err(i18n::force_required(lang).into());
+                return Err(i18n::force_required(lang).to_owned().into());
             }
             let lock = SyncLock::acquire(paths).map_err(|e| e.localized(lang))?;
             let mut cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
@@ -221,6 +249,11 @@ fn run(cli: Cli, paths: &Paths, ui: &Ui) -> Result<(), String> {
             if lang_changed {
                 cfg.save(paths).map_err(|e| e.to_string())?;
             }
+            if ui.style {
+                ui.step(i18n::stats_read(lang));
+                ui.step(i18n::stats_badges_rendered(lang));
+                ui.line("");
+            }
             ui.ok(i18n::snapshot_imported(lang));
             print_report_with_lang(&report, lang);
             Ok(())
@@ -230,7 +263,11 @@ fn run(cli: Cli, paths: &Paths, ui: &Ui) -> Result<(), String> {
         } => {
             let (_, outcome) =
                 schedule::install_with_lang(paths, lang).map_err(|e| e.to_string())?;
-            ui.ok(outcome.message_with_lang(lang));
+            if outcome == schedule::InstallOutcome::AlreadyCurrent {
+                ui.already(outcome.message_with_lang(lang));
+            } else {
+                ui.ok(outcome.message_with_lang(lang));
+            }
             print_next_run(ui);
             Ok(())
         }
@@ -239,37 +276,54 @@ fn run(cli: Cli, paths: &Paths, ui: &Ui) -> Result<(), String> {
         } => {
             schedule::uninstall_with_lang(lang).map_err(|e| e.to_string())?;
             ui.ok(i18n::schedule_disabled(lang));
+            ui.clock(&i18n::next_run(lang, i18n::none(lang)));
             Ok(())
         }
         Command::Debug {
             command: DebugCommand::CompareStats,
         } => compare_stats(paths, ui),
-    }
+    };
+    result.map_err(Into::into)
 }
 
 fn welcome(paths: &Paths, ui: &Ui) -> Result<(), String> {
     let lang = ui.lang();
-    match stored_level_summary(paths)? {
-        Some(summary) => ui.line(&summary),
-        None => ui.line(i18n::welcome_empty(lang)),
-    }
+    match fs::read(paths.config_file()) {
+        Ok(data) => {
+            let cfg: Config = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+            show_header(ui, &cfg, stored_ledger(paths, &cfg)?.as_ref());
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => ui.unsynced_header(MascotKind::default()),
+        Err(e) => return Err(e.to_string()),
+    };
     ui.line("");
-    ui.line(i18n::welcome_sync(lang));
-    ui.line(i18n::welcome_snippet(lang));
-    ui.line(i18n::welcome_help(lang));
+    ui.hint(i18n::welcome_sync(lang));
+    ui.hint(i18n::welcome_snippet(lang));
+    ui.hint(i18n::welcome_help(lang));
     Ok(())
 }
 
-fn stored_level_summary(paths: &Paths) -> Result<Option<String>, String> {
-    let cfg = match fs::read(paths.config_file()) {
-        Ok(data) => serde_json::from_slice::<Config>(&data).map_err(|e| e.to_string())?,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e.to_string()),
-    };
+fn stored_ledger(paths: &Paths, cfg: &Config) -> Result<Option<DeviceLedger>, String> {
     match DeviceLedger::load(&paths.ledger_file(&cfg.device_id)) {
-        Ok(ledger) => Ok(Some(level_summary(&cfg, &ledger))),
+        Ok(ledger) => Ok(Some(ledger)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
+    }
+}
+
+fn show_header(ui: &Ui, cfg: &Config, ledger: Option<&DeviceLedger>) {
+    if let Some(ledger) = ledger {
+        if ui.style {
+            ui.header(&HeaderInfo::new(
+                cfg.mascot,
+                all_time(ledger).total(),
+                cfg.github_login.clone(),
+            ));
+        } else {
+            ui.line(&level_summary(cfg, ledger));
+        }
+    } else {
+        ui.unsynced_header(cfg.mascot);
     }
 }
 
@@ -288,65 +342,75 @@ fn level_summary(cfg: &Config, ledger: &DeviceLedger) -> String {
 fn status(paths: &Paths, ui: &Ui) -> Result<(), String> {
     let lang = ui.lang();
     let cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
-    ui.line(&i18n::device(lang, &cfg.device_label));
-    let ledger = match DeviceLedger::load(&paths.ledger_file(&cfg.device_id)) {
-        Ok(l) => l,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            ui.line(i18n::missing_ledger_status(lang));
-            return show_schedule_status(ui);
+    let ledger = stored_ledger(paths, &cfg)?;
+    show_header(ui, &cfg, ledger.as_ref());
+    ui.line("");
+    let next = match schedule::status_with_lang(lang).map_err(|e| e.to_string())? {
+        schedule::ScheduleStatus::Off => i18n::none(lang).into(),
+        schedule::ScheduleStatus::Current => {
+            schedule::next_run(Local::now()).format("%H:%M").to_string()
         }
-        Err(e) => return Err(e.to_string()),
+        schedule::ScheduleStatus::NeedsUpdate => i18n::schedule_needs_update(lang).into(),
     };
-    ui.line(&level_summary(&cfg, &ledger));
-    ui.line(&i18n::last_sync(
-        lang,
-        ledger
-            .updated_at
-            .with_timezone(&Local)
-            .format("%Y-%m-%d %H:%M"),
-    ));
-    match &ledger.stats_snapshot {
-        Some(s) => ui.line(&i18n::snapshot_as_of(lang, s.as_of)),
-        None => ui.line(i18n::no_snapshot(lang)),
-    }
-    ui.line(if cfg.public_gist_id.is_some() {
-        i18n::public_gist_connected(lang)
-    } else {
-        i18n::public_gist_disconnected(lang)
-    });
-    show_schedule_status(ui)
-}
-
-fn show_schedule_status(ui: &Ui) -> Result<(), String> {
-    let lang = ui.lang();
-    match schedule::status_with_lang(lang).map_err(|e| e.to_string())? {
-        schedule::ScheduleStatus::Off => ui.line(i18n::schedule_off(lang)),
-        schedule::ScheduleStatus::Current => print_next_run(ui),
-        schedule::ScheduleStatus::NeedsUpdate => {
-            ui.line(i18n::schedule_needs_update(lang));
-        }
-    }
+    let missing = i18n::none(lang);
+    let last = ledger.as_ref().map_or_else(
+        || missing.into(),
+        |ledger| {
+            ledger
+                .updated_at
+                .with_timezone(&Local)
+                .format("%Y-%m-%d %H:%M")
+                .to_string()
+        },
+    );
+    let gist = match (&cfg.public_gist_id, &cfg.github_login) {
+        (Some(id), Some(login)) => format!("https://gist.github.com/{login}/{id}"),
+        (Some(_), None) => i18n::connected(lang).into(),
+        (None, _) => missing.into(),
+    };
+    let stats = ledger
+        .as_ref()
+        .and_then(|ledger| ledger.stats_snapshot.as_ref())
+        .map_or_else(
+            || missing.into(),
+            |snapshot| i18n::snapshot_date(lang, snapshot.as_of),
+        );
+    ui.status_rows(&[
+        (i18n::last_sync_label(lang), last),
+        (i18n::next_sync_label(lang), next),
+        (i18n::public_gist_label(lang), gist),
+        (
+            i18n::mascot_label(lang),
+            cfg.mascot.name().to_ascii_lowercase(),
+        ),
+        (i18n::device_label(lang), cfg.device_label),
+        (i18n::snapshot_label(lang), stats),
+    ]);
     Ok(())
 }
 
 fn print_next_run(ui: &Ui) {
     let next = schedule::next_run(Local::now());
-    ui.line(&i18n::next_run(ui.lang(), next.format("%H:%M")));
+    ui.clock(&i18n::next_run(ui.lang(), next.format("%H:%M")));
 }
 
 /// 저장된 gist ID로 README 스니펫을 다시 출력한다.
-fn snippet(paths: &Paths, theme: Theme, dynamic: bool, ui: &Ui) -> Result<(), String> {
+fn snippet(paths: &Paths, theme: Theme, dynamic: bool, ui: &Ui) -> Result<(), CommandError> {
     let lang = ui.lang();
     let cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
-    let id = cfg.public_gist_id.ok_or(i18n::snippet_missing_gist(lang))?;
+    let id = cfg.public_gist_id.ok_or(CommandError::MissingPublicGist)?;
     let ledger = DeviceLedger::load(&paths.ledger_file(&cfg.device_id))
-        .map_err(|_| i18n::snippet_missing_ledger(lang))?;
+        .map_err(|_| i18n::snippet_missing_ledger(lang).to_owned())?;
     let total = all_time(&ledger).total();
     let level = level_for(total);
-    let token = token_from_gh_with_lang(lang).map_err(|e| e.localized(lang))?;
-    let login = GistClient::new(token)
-        .login()
-        .map_err(|e| e.localized(lang))?;
+    let login = if let Some(login) = cfg.github_login {
+        login
+    } else {
+        let token = token_from_gh_with_lang(lang).map_err(|e| e.localized(lang))?;
+        GistClient::new(token)
+            .login()
+            .map_err(|e| e.localized(lang))?
+    };
     let alt = alt_text(
         level,
         Mascot::builtin(cfg.mascot).stage_name(level),

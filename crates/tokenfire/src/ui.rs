@@ -6,9 +6,19 @@ use std::io::{self, IsTerminal, Write};
 use terminal_size::{terminal_size_of, Height, Width};
 use unicode_width::UnicodeWidthStr;
 
-use crate::i18n::Lang;
+use tokenfire_core::render::mascot::MascotKind;
+
+use crate::i18n::{self, Lang};
+use crate::ui_header::{
+    clip, mascot_icon, render_header, render_unsynced_header, style_text, wrap_to_fit, HeaderInfo,
+    ACCENT, RAIL,
+};
 
 const DEFAULT_WIDTH: usize = 80;
+const SUCCESS: [u8; 3] = [97, 217, 163];
+const WARNING: [u8; 3] = [247, 197, 104];
+const ERROR: [u8; 3] = [255, 115, 123];
+const SNIPPET_INK: [u8; 3] = [134, 216, 240];
 
 enum Stream {
     Stdout,
@@ -80,7 +90,10 @@ impl Ui {
         let style = should_style(is_tty, no_color.as_deref(), term.as_deref().ok());
         let truecolor =
             style && matches!(env::var("COLORTERM").as_deref(), Ok("truecolor" | "24bit"));
-        let width = size.map_or(DEFAULT_WIDTH, |(Width(width), _)| usize::from(width));
+        let width = size
+            .map(|(Width(width), _)| usize::from(width))
+            .filter(|&width| width > 0)
+            .unwrap_or(DEFAULT_WIDTH);
         Ui {
             stream,
             style,
@@ -91,39 +104,213 @@ impl Ui {
     }
 
     pub fn line(&self, text: &str) {
-        self.write(&format!("{text}\n"));
+        self.write_raw(&format!("{}\n", text.replace('\x1b', "")));
     }
 
-    pub fn step(&self, text: &str) {
-        self.line(text);
-    }
-
-    pub fn ok(&self, text: &str) {
-        self.line(text);
-    }
-
-    pub fn warn(&self, text: &str) {
-        self.line(text);
-    }
-
-    pub fn error(&self, text: &str) {
-        self.line(text);
-    }
-
-    pub fn notice(&self, paragraphs: &[&str]) {
-        for paragraph in paragraphs {
-            for line in wrap(paragraph, self.width) {
-                self.line(&line);
+    pub fn text(&self, text: &str) {
+        if !self.style {
+            self.line(text);
+            return;
+        }
+        let inset = self.inset();
+        for paragraph in text.lines() {
+            for line in wrap_to_fit(paragraph, self.width - inset.len()) {
+                self.line(&format!("{inset}{line}"));
             }
         }
     }
 
+    pub fn header(&self, info: &HeaderInfo) {
+        for line in self.header_lines(info) {
+            self.styled_line(&line);
+        }
+    }
+
+    fn header_lines(&self, info: &HeaderInfo) -> Vec<String> {
+        if self.style {
+            render_header(info, self.width, self.truecolor)
+        } else {
+            Vec::new()
+        }
+    }
+
+    pub fn unsynced_header(&self, mascot: MascotKind) {
+        let message = i18n::welcome_empty(self.lang);
+        if self.style {
+            for line in render_unsynced_header(mascot, message, self.width, self.truecolor) {
+                self.styled_line(&line);
+            }
+        } else {
+            self.line(message);
+        }
+    }
+
+    pub fn mascot_icon(&self, mascot: MascotKind, level: u8) {
+        if self.style && self.width >= 14 {
+            for line in mascot_icon(mascot, level, self.truecolor) {
+                self.styled_line(&format!("{}{line}", self.inset()));
+            }
+            self.line("");
+        }
+    }
+
+    pub fn preview(&self, info: &HeaderInfo) {
+        let label = i18n::preview_label(self.lang);
+        let heading = if self.style {
+            format!("🔥 {label}: ")
+        } else {
+            format!("{label}: ")
+        };
+        let room = self.width.saturating_sub(heading.width());
+        if room == 0 {
+            self.line(&clip(heading.trim_end(), self.width));
+            return;
+        }
+        let summary = info.preview(room);
+        if self.style {
+            self.styled_line(&format!("{} {label}: {summary}", self.paint("🔥", ACCENT)));
+        } else {
+            self.line(&format!("{heading}{summary}"));
+        }
+    }
+
+    pub fn status_rows(&self, rows: &[(&str, String)]) {
+        let labels = rows
+            .iter()
+            .map(|(label, _)| label.width())
+            .max()
+            .unwrap_or(0);
+        let inset = self.inset();
+        let value_column = inset.len() + labels + 2;
+        let room = self.width.saturating_sub(value_column);
+        for (label, value) in rows {
+            if !self.style || room < 12 {
+                self.text(&format!("{label}: {value}"));
+                continue;
+            }
+            let value = value.replace('\x1b', "");
+            let lines = wrap_to_fit(&value, room);
+            let first = lines.first().map_or("", String::as_str);
+            let bold = style_text(label, None, true, self.truecolor);
+            let padding = " ".repeat(labels + 2 - label.width());
+            self.styled_line(&format!("{inset}{bold}{padding}{first}"));
+            for line in lines.iter().skip(1) {
+                self.line(&format!("{}{line}", " ".repeat(value_column)));
+            }
+        }
+    }
+
+    pub fn step(&self, text: &str) {
+        self.marked("✓", SUCCESS, text);
+    }
+
+    pub fn ok(&self, text: &str) {
+        self.step(text);
+    }
+
+    pub fn warn(&self, text: &str) {
+        self.marked("›", WARNING, text);
+    }
+
+    pub fn hint(&self, text: &str) {
+        self.marked("›", ACCENT, text);
+    }
+
+    pub fn already(&self, text: &str) {
+        self.marked("●", ACCENT, text);
+    }
+
+    pub fn clock(&self, text: &str) {
+        self.marked("◷", RAIL, text);
+    }
+
+    pub fn error(&self, text: &str) {
+        if self.style && self.width >= 8 {
+            self.marked("✗", ERROR, text);
+        } else {
+            self.text(&i18n::error(self.lang, text));
+        }
+    }
+
+    pub fn notice(&self, title: &str, paragraphs: &[&str]) {
+        let inset = self.inset();
+        let width = (self.width - inset.len()).min(76);
+        if !self.style {
+            self.line(title);
+            for paragraph in paragraphs {
+                for line in wrap(paragraph, self.width) {
+                    self.line(&line);
+                }
+            }
+            return;
+        }
+        if width < 14 {
+            self.text(title);
+            for paragraph in paragraphs {
+                self.text(paragraph);
+            }
+            return;
+        }
+        let title = clip(title, width - 5);
+        let tail = "─".repeat(width - title.width() - 5);
+        self.styled_line(&format!(
+            "{inset}{}{}{}",
+            self.paint("┌─ ", RAIL),
+            style_text(&title, None, true, self.truecolor),
+            self.paint(&format!(" {tail}┐"), RAIL),
+        ));
+        let rail = self.paint("│", RAIL);
+        let inner = width - 4;
+        let row = |line: &str| {
+            self.styled_line(&format!(
+                "{inset}{rail} {line}{} {rail}",
+                " ".repeat(inner - line.width())
+            ));
+        };
+        for (index, paragraph) in paragraphs.iter().enumerate() {
+            if index > 0 {
+                row("");
+            }
+            for line in wrap_to_fit(&paragraph.replace('\x1b', ""), inner) {
+                row(&line);
+            }
+        }
+        let bottom = self.paint(&format!("└{}┘", "─".repeat(width - 2)), RAIL);
+        self.styled_line(&format!("{inset}{bottom}"));
+    }
+
     pub fn snippet(&self, text: &str) {
-        self.write(text);
+        let text = text.replace('\x1b', "");
+        if !self.style {
+            self.write_raw(&text);
+            return;
+        }
+        let rule = self.paint(&"─".repeat(self.width), RAIL);
+        if self.width < 7 {
+            self.styled_line(&rule);
+        } else {
+            let title = clip(i18n::snippet_title(self.lang), self.width - 6);
+            let tail = "─".repeat(self.width - title.width() - 4);
+            self.styled_line(&format!(
+                "{}{}{}",
+                self.paint("── ", RAIL),
+                style_text(&title, None, true, self.truecolor),
+                self.paint(&format!(" {tail}"), RAIL)
+            ));
+        }
+        for line in text.lines() {
+            self.styled_line(&self.paint(line, SNIPPET_INK));
+        }
+        self.styled_line(&rule);
+        self.styled_line(&self.paint(i18n::snippet_copy_hint(self.lang), RAIL));
     }
 
     pub fn prompt_yes_no(&self, text: &str) -> bool {
-        self.write(&format!("{text} [y/N] "));
+        let question = format!("{text} [y/N]");
+        self.write_raw(&format!(
+            "{} ",
+            self.marked_lines("›", WARNING, &question).join("\n")
+        ));
         let _ = match self.stream {
             Stream::Stdout => io::stdout().flush(),
             Stream::Stderr => io::stderr().flush(),
@@ -133,15 +320,49 @@ impl Ui {
             && matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes")
     }
 
-    fn write(&self, text: &str) {
-        // 경로나 외부 오류 메시지에도 이스케이프 문자가 들어올 수 있다.
-        let plain;
-        let text = if text.contains('\x1b') {
-            plain = text.replace('\x1b', "");
-            plain.as_str()
+    fn marked(&self, symbol: &str, color: [u8; 3], text: &str) {
+        for line in self.marked_lines(symbol, color, text) {
+            self.styled_line(&line);
+        }
+    }
+
+    fn marked_lines(&self, symbol: &str, color: [u8; 3], text: &str) -> Vec<String> {
+        let text = text.replace('\x1b', "");
+        if !self.style {
+            return vec![text];
+        }
+        let inset = self.inset();
+        if self.width < 8 {
+            return wrap_to_fit(&text, self.width);
+        }
+        let prefix = inset.len() + symbol.width() + 1;
+        let mut lines = wrap_to_fit(&text, self.width - prefix);
+        if let Some(first) = lines.first_mut() {
+            *first = format!("{inset}{} {first}", self.paint(symbol, color));
+        }
+        for line in lines.iter_mut().skip(1) {
+            line.insert_str(0, &" ".repeat(prefix));
+        }
+        lines
+    }
+
+    fn inset(&self) -> &'static str {
+        if self.style && self.width >= 12 {
+            "  "
         } else {
-            text
-        };
+            ""
+        }
+    }
+
+    fn paint(&self, value: &str, color: [u8; 3]) -> String {
+        style_text(value, Some(color), false, self.truecolor)
+    }
+
+    fn styled_line(&self, text: &str) {
+        self.write_raw(&format!("{text}\n"));
+    }
+
+    fn write_raw(&self, text: &str) {
         match self.stream {
             Stream::Stdout => print!("{text}"),
             Stream::Stderr => eprint!("{text}"),
@@ -176,7 +397,14 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{should_style, wrap};
+    use super::{should_style, wrap, HeaderInfo, MascotKind, Ui};
+
+    #[test]
+    fn plain_ui_header_is_empty() {
+        let ui = Ui::plain(80);
+        let header = HeaderInfo::new(MascotKind::Tochi, 34_567_890_123, None);
+        assert!(ui.header_lines(&header).is_empty());
+    }
 
     #[test]
     fn should_style_cases() {

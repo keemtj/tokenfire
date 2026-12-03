@@ -10,8 +10,8 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 const LOGO_JSON: &str = include_str!("../assets/logo.json");
 const CUBE: [u8; 6] = [0, 95, 135, 175, 215, 255];
-const ACCENT: [u8; 3] = [255, 173, 84];
-const RAIL: [u8; 3] = [130, 144, 166];
+pub(crate) const ACCENT: [u8; 3] = [255, 173, 84];
+pub(crate) const RAIL: [u8; 3] = [130, 144, 166];
 const GAP: usize = 3;
 
 #[derive(Debug)]
@@ -23,6 +23,26 @@ pub struct HeaderInfo {
     pub login: Option<String>,
     /// 최고 레벨이면 `None`이다.
     pub progress: Option<f64>,
+}
+
+impl HeaderInfo {
+    pub fn new(mascot: MascotKind, total: u64, login: Option<String>) -> Self {
+        let level = tokenfire_core::level::level_for(total);
+        Self {
+            mascot,
+            level,
+            stage_name: Mascot::builtin(mascot).stage_name(level).into(),
+            total,
+            login,
+            progress: tokenfire_core::level::progress(total),
+        }
+    }
+
+    pub(crate) fn preview(&self, width: usize) -> String {
+        let mut summary = Summary::new(self);
+        summary.login = None;
+        summary.compact(width)
+    }
 }
 
 #[derive(Deserialize)]
@@ -96,6 +116,10 @@ fn paint(value: &str, foreground: Option<Ink>, background: Option<Ink>, bold: bo
     ];
     let parameters: Vec<_> = parameters.into_iter().flatten().collect();
     format!("\x1b[{}m{value}\x1b[0m", parameters.join(";"))
+}
+
+pub(crate) fn style_text(value: &str, rgb: Option<[u8; 3]>, bold: bool, truecolor: bool) -> String {
+    paint(value, rgb.map(|rgb| Ink::new(rgb, truecolor)), None, bold)
 }
 
 /// 두 픽셀 행을 반칸 블록 한 줄로 그린다. `.`과 없는 픽셀은 투명하다.
@@ -186,7 +210,7 @@ fn take_columns(value: &str, width: usize) -> &str {
     value
 }
 
-fn clip(value: &str, width: usize) -> String {
+pub(crate) fn clip(value: &str, width: usize) -> String {
     if value.width() <= width {
         value.to_owned()
     } else if width == 0 {
@@ -196,8 +220,10 @@ fn clip(value: &str, width: usize) -> String {
     }
 }
 
-fn wrap(value: &str, width: usize) -> Vec<String> {
-    debug_assert!(width >= 2);
+pub(crate) fn wrap_to_fit(value: &str, width: usize) -> Vec<String> {
+    if width == 0 {
+        return Vec::new();
+    }
     let mut lines = Vec::new();
     let mut line = String::new();
     for mut word in value.split_whitespace() {
@@ -211,8 +237,14 @@ fn wrap(value: &str, width: usize) -> Vec<String> {
         }
         while word.width() > width {
             let piece = take_columns(word, width);
-            lines.push(piece.to_owned());
-            word = &word[piece.len()..];
+            let bytes = if piece.is_empty() {
+                lines.push("…".into());
+                word.chars().next().unwrap().len_utf8()
+            } else {
+                lines.push(piece.to_owned());
+                piece.len()
+            };
+            word = &word[bytes..];
         }
         line.push_str(word);
     }
@@ -234,9 +266,12 @@ impl Summary {
     fn new(info: &HeaderInfo) -> Self {
         let level = format!("Lv.{}", info.level);
         let total = format_commas(info.total);
-        let identity = format!("{level} {}", info.stage_name);
+        let identity = format!("{level} {}", info.stage_name.replace('\x1b', ""));
         let tokens = format!("{total} tokens");
-        let login = info.login.as_deref().map(|login| format!("@{login}"));
+        let login = info
+            .login
+            .as_deref()
+            .map(|login| format!("@{}", login.replace('\x1b', "")));
         Self {
             level,
             identity,
@@ -277,7 +312,7 @@ impl Summary {
                     continue;
                 }
             }
-            lines.extend(wrap(field, width));
+            lines.extend(wrap_to_fit(field, width));
         }
         lines
     }
@@ -334,7 +369,7 @@ pub fn render_unsynced_header(
         width,
         truecolor,
         |room| clip(message, room),
-        |room| wrap(message, room),
+        |room| wrap_to_fit(message, room),
     )
 }
 
@@ -369,12 +404,7 @@ fn render_layout(
     }
 
     let mascot = Mascot::builtin(mascot);
-    let sprite = mascot
-        .levels
-        .iter()
-        .find(|stage| stage.id == level)
-        .and_then(|stage| stage.frames.first());
-    let art_rows = sprite.map_or_else(Vec::new, |rows| crop_and_scale(rows, art_width, art_height));
+    let art_rows = mascot_rows(mascot, level, art_width, art_height);
     let sprite_width = art_rows.first().map_or(0, String::len);
     let left = half_blocks(&art_rows, &mascot.palettes.dark, truecolor);
     let left_pad = (art_width - sprite_width) / 2;
@@ -409,6 +439,24 @@ fn render_layout(
             line
         })
         .collect()
+}
+
+fn mascot_rows(mascot: &Mascot, level: u8, width: usize, height: usize) -> Vec<String> {
+    mascot
+        .levels
+        .iter()
+        .find(|stage| stage.id == level)
+        .and_then(|stage| stage.frames.first())
+        .map_or_else(Vec::new, |rows| crop_and_scale(rows, width, height))
+}
+
+pub(crate) fn mascot_icon(kind: MascotKind, level: u8, truecolor: bool) -> Vec<String> {
+    let mascot = Mascot::builtin(kind);
+    half_blocks(
+        &mascot_rows(mascot, level, 12, 12),
+        &mascot.palettes.dark,
+        truecolor,
+    )
 }
 
 #[cfg(test)]
