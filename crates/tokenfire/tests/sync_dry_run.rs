@@ -1,0 +1,328 @@
+use std::fs;
+use std::path::PathBuf;
+
+use chrono::{DateTime, Days, Local, TimeZone};
+use tokenfire::config::Config;
+use tokenfire::paths::Paths;
+use tokenfire::sync::{collect_and_render, SyncError, SyncLock};
+use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
+use tokenfire_core::render::mascot::{Mascot, MascotKind};
+use tokenfire_core::render::Mode;
+
+const CLAUDE_LOG: &str = r#"{"type":"assistant","timestamp":"2026-11-20T10:00:00Z","message":{"id":"msg_SECRET","model":"claude-opus-5-5","content":[{"type":"text","text":"SECRET_PROMPT"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}
+"#;
+
+const CODEX_LOG: &str = concat!(
+    r#"{"timestamp":"2026-11-21T09:00:00Z","type":"turn_context","payload":{"turn_id":"t1","model":"gpt-6.2-sol"}}"#,
+    "\n",
+    r#"{"timestamp":"2026-11-21T09:00:01Z","type":"token_usage_record","payload":{"turn_id":"t1","response_id":"resp_SECRET","usage":{"input_tokens":1000,"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50}}}"#,
+    "\n",
+);
+
+const SMALL_STATS: &str = r#"{"lastComputedDate":"2026-11-17","modelUsage":{"claude-opus-5-5":{"inputTokens":1000,"outputTokens":500,"cacheCreationInputTokens":10000,"cacheReadInputTokens":100000}},"dailyModelTokens":[]}"#;
+const BIG_STATS: &str = r#"{"lastComputedDate":"2026-11-17","modelUsage":{"claude-opus-5-5":{"inputTokens":9000000,"outputTokens":5000000,"cacheCreationInputTokens":10000000,"cacheReadInputTokens":100000000}},"dailyModelTokens":[]}"#;
+
+struct Env {
+    dir: tempfile::TempDir,
+    paths: Paths,
+}
+
+impl Env {
+    fn new() -> Env {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_path_buf();
+        let paths = Paths {
+            home: root.join("tf"),
+            claude_dir: root.join("claude"),
+            codex_dir: root.join("codex"),
+        };
+        let env = Env { dir, paths };
+        write(&env.claude_log(), CLAUDE_LOG);
+        write(
+            &env.paths.codex_dir.join("sessions/2026/11/b.jsonl"),
+            CODEX_LOG,
+        );
+        write(&env.paths.claude_dir.join("stats-cache.json"), SMALL_STATS);
+        fs::create_dir_all(&env.paths.home).unwrap();
+        env
+    }
+
+    fn claude_log(&self) -> PathBuf {
+        self.paths.claude_dir.join("projects/p/a.jsonl")
+    }
+
+    fn root_str(&self) -> &str {
+        self.dir.path().to_str().unwrap()
+    }
+
+    fn run(&self) -> Result<(tokenfire::sync::Rendered, tokenfire::sync::SyncReport), SyncError> {
+        let cfg = Config::load_or_init(&self.paths).unwrap();
+        collect_and_render(&self.paths, &cfg, now())
+    }
+
+    fn total(&self) -> u64 {
+        self.run().unwrap().1.total_tokens
+    }
+}
+
+fn write(path: &std::path::Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn now() -> DateTime<Local> {
+    Local.with_ymd_and_hms(2026, 12, 2, 12, 0, 0).unwrap()
+}
+
+#[test]
+fn dry_run_is_idempotent() {
+    let env = Env::new();
+    let (r1, s1) = env.run().unwrap();
+    let (r2, s2) = env.run().unwrap();
+    assert_eq!(s1.total_tokens, s2.total_tokens);
+    assert_eq!(
+        r1.public_files["profile.json"],
+        r2.public_files["profile.json"]
+    );
+    let profile: serde_json::Value =
+        serde_json::from_str(&r1.public_files["profile.json"]).unwrap();
+    assert_eq!(profile["total_tokens"].as_u64().unwrap(), s1.total_tokens);
+    assert!(profile.get("weighted_total").is_none());
+    assert_eq!(profile["level"].as_u64().unwrap(), s1.level as u64);
+    assert!(profile["stage_name"].is_string() && profile["updated_at"].is_string());
+    assert!(s1.total_tokens > 0);
+    assert_eq!(s1.files, 2);
+}
+
+#[test]
+fn deleting_logs_does_not_shrink_totals() {
+    let env = Env::new();
+    let before = env.total();
+    fs::remove_file(env.claude_log()).unwrap();
+    assert_eq!(env.total(), before);
+}
+
+#[test]
+fn stats_snapshot_is_imported_once() {
+    let env = Env::new();
+    let first = env.total();
+    write(&env.paths.claude_dir.join("stats-cache.json"), BIG_STATS);
+    assert_eq!(env.total(), first);
+}
+
+#[test]
+fn outputs_contain_no_paths_or_message_ids() {
+    let env = Env::new();
+    let (r, _) = env.run().unwrap();
+    for s in r.public_files.values().chain([&r.ledger_json]) {
+        assert!(!s.contains(env.root_str()) && !s.contains("msg_") && !s.contains("resp_"));
+        assert!(!s.contains("SECRET"));
+    }
+    let local = fs::read_to_string(env.paths.home.join("messages.jsonl")).unwrap();
+    assert!(!local.contains("msg_SECRET") && !local.contains("resp_SECRET"));
+}
+
+#[test]
+fn unreadable_log_file_is_a_warning_not_a_failure() {
+    let env = Env::new();
+    write(&env.paths.claude_dir.join("projects/p/bad.jsonl"), "");
+    fs::write(
+        env.paths.claude_dir.join("projects/p/bad.jsonl"),
+        [0xff, 0xfe, 0x00],
+    )
+    .unwrap();
+    let (_, report) = env.run().unwrap();
+    assert!(report.warnings.iter().any(|w| w.contains("읽지 못")));
+    assert!(!report.warnings.iter().any(|w| w.contains(env.root_str())));
+}
+
+#[test]
+fn second_concurrent_sync_is_refused_with_a_clear_message() {
+    let env = Env::new();
+    let _held = SyncLock::acquire(&env.paths).unwrap();
+    match env.run() {
+        Err(SyncError::Locked) => {}
+        other => panic!("잠금 오류여야 하는데: {:?}", other.map(|_| ())),
+    }
+    assert!(SyncError::Locked.to_string().contains("다른 동기화"));
+    // 자식 프로세스를 띄우는 확인은 fork가 잠금 파일 기술자를 잠시 복제하므로 sync_lock_cli.rs에서 따로 돈다.
+    drop(_held);
+    assert!(env.run().is_ok());
+}
+
+#[test]
+fn config_is_created_once_and_reused() {
+    let env = Env::new();
+    let a = Config::load_or_init(&env.paths).unwrap();
+    let b = Config::load_or_init(&env.paths).unwrap();
+    assert_eq!(a.device_id, b.device_id);
+    assert_eq!(a.device_label, format!("darwin-{}", &a.device_id[..4]));
+    assert!(a.stats_import);
+}
+
+#[test]
+fn outputs_are_written_while_the_lock_is_held() {
+    let env = Env::new();
+    let cfg = Config::load_or_init(&env.paths).unwrap();
+    let lock = SyncLock::acquire(&env.paths).unwrap();
+    let (rendered, _) = tokenfire::sync::collect_locked(&lock, &env.paths, &cfg, now()).unwrap();
+    let out = env.dir.path().join("out");
+    tokenfire::sync::write_outputs(&lock, &out, &rendered).unwrap();
+    let body = tokenfire::gist::gist_body("tokenfire badge", true, &rendered.public_files);
+    assert_eq!(body["files"].as_object().unwrap().len(), 13);
+    for (name, contents) in &rendered.public_files {
+        assert_eq!(body["files"][name]["content"], contents.as_str());
+        assert_eq!(&fs::read_to_string(out.join(name)).unwrap(), contents);
+    }
+    // 쓰는 동안에도 잠금이 유지되어 다른 동기화는 들어오지 못한다.
+    assert!(matches!(
+        SyncLock::acquire(&env.paths),
+        Err(SyncError::Locked)
+    ));
+    assert!(
+        out.join("card-light.svg").is_file()
+            && out.join("badge-dark.svg").is_file()
+            && out.join("profile.json").is_file()
+    );
+    drop(lock);
+    assert!(SyncLock::acquire(&env.paths).is_ok());
+}
+
+#[test]
+fn run_sync_writes_files_under_a_single_lock() {
+    let env = Env::new();
+    let out = env.dir.path().join("out2");
+    let opts = tokenfire::sync::SyncOptions {
+        dry_run: true,
+        out_dir: Some(out.clone()),
+        non_interactive: true,
+        yes: false,
+        now: now(),
+    };
+    tokenfire::sync::run_sync(&env.paths, &opts).unwrap();
+    assert!(out.join("card-dark.svg").is_file());
+    assert!(SyncLock::acquire(&env.paths).is_ok());
+}
+
+fn render_to_disk(env: &Env) -> PathBuf {
+    let out = env.dir.path().join("out");
+    let opts = tokenfire::sync::SyncOptions {
+        dry_run: true,
+        out_dir: Some(out.clone()),
+        non_interactive: true,
+        yes: false,
+        now: now(),
+    };
+    tokenfire::sync::run_sync(&env.paths, &opts).unwrap();
+    out
+}
+
+fn assert_themes(out: &std::path::Path, total: u64, daily: Vec<u64>, streak: u32) {
+    let start = now().date_naive() - Days::new(364);
+    let data = BadgeData {
+        total,
+        streak,
+        start,
+        daily,
+    };
+    let mascot = Mascot::builtin(MascotKind::Tochi);
+    for theme in Theme::ALL {
+        for (mode, suffix) in [(Mode::Light, "light"), (Mode::Dark, "dark")] {
+            let file = format!("{}-{suffix}.svg", theme.slug());
+            let actual =
+                fs::read_to_string(out.join(&file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+            assert!(
+                actual == render_badge(theme, mode, &data, mascot),
+                "{file} differs"
+            );
+        }
+    }
+}
+
+#[test]
+fn empty_dry_run_writes_all_themes_aliases_and_profile() {
+    let env = Env::new();
+    fs::remove_dir_all(&env.paths.claude_dir).unwrap();
+    fs::remove_dir_all(&env.paths.codex_dir).unwrap();
+    let out = render_to_disk(&env);
+    let mut files: Vec<_> = fs::read_dir(&out)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    files.sort();
+    assert_eq!(
+        files,
+        [
+            "achievement-card-dark.svg",
+            "achievement-card-light.svg",
+            "badge-dark.svg",
+            "badge-light.svg",
+            "card-dark.svg",
+            "card-light.svg",
+            "compact-dark.svg",
+            "compact-light.svg",
+            "kiln-gauge-dark.svg",
+            "kiln-gauge-light.svg",
+            "profile.json",
+            "scene-card-dark.svg",
+            "scene-card-light.svg",
+        ]
+    );
+    let profile: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("profile.json")).unwrap()).unwrap();
+    assert_eq!(profile["mascot"], "tochi");
+    assert_eq!(profile["level"], 0);
+    assert_eq!(profile["total_tokens"], 0);
+    assert_themes(&out, 0, vec![0; 365], 0);
+    for (alias, theme) in [("card", "scene-card"), ("badge", "compact")] {
+        for mode in ["light", "dark"] {
+            let read = |name| fs::read(out.join(format!("{name}-{mode}.svg"))).unwrap();
+            assert_eq!(read(alias), read(theme));
+        }
+    }
+}
+
+#[test]
+fn short_history_is_padded_to_today_and_stats_fill_only_missing_dates() {
+    let env = Env::new();
+    fs::remove_dir_all(&env.paths.codex_dir).unwrap();
+    let today = now();
+    let yesterday = today - Days::new(1);
+    let day_before = today.date_naive() - Days::new(2);
+    let zero_day = today - Days::new(3);
+    let log = CLAUDE_LOG.replace("2026-11-20T10:00:00Z", &yesterday.to_rfc3339());
+    let mut zero_log: serde_json::Value = serde_json::from_str(CLAUDE_LOG).unwrap();
+    zero_log["timestamp"] = serde_json::json!(zero_day.to_rfc3339());
+    zero_log["message"]["id"] = serde_json::json!("msg_zero");
+    zero_log["message"]["usage"] = serde_json::json!({"input_tokens": 0});
+    write(&env.claude_log(), &format!("{log}{zero_log}\n"));
+    let stats = serde_json::json!({
+        "lastComputedDate": today.date_naive().to_string(),
+        "modelUsage": {},
+        "dailyModelTokens": [
+            {"date": day_before.to_string(), "tokensByModel": {"model-a": 20, "model-b": 40}},
+            {"date": yesterday.date_naive().to_string(), "tokensByModel": {"model-a": 90}},
+            {"date": zero_day.date_naive().to_string(), "tokensByModel": {"model-a": 200}},
+            {"date": (today.date_naive() - Days::new(366)).to_string(), "tokensByModel": {"model-a": 200}},
+            {"date": (today.date_naive() + Days::new(1)).to_string(), "tokensByModel": {"model-a": 200}},
+        ],
+    });
+    write(&env.paths.stats_cache_file(), &stats.to_string());
+    let out = render_to_disk(&env);
+    let mut daily = vec![0; 365];
+    daily[362..].copy_from_slice(&[60, 1115, 0]);
+    assert_themes(&out, 1115, daily, 2);
+}
+
+#[test]
+fn first_day_usage_counts_toward_the_streak() {
+    let env = Env::new();
+    fs::remove_dir_all(&env.paths.codex_dir).unwrap();
+    fs::remove_file(env.paths.stats_cache_file()).unwrap();
+    let log = CLAUDE_LOG.replace("2026-11-20T10:00:00Z", &now().to_rfc3339());
+    write(&env.claude_log(), &log);
+    let out = render_to_disk(&env);
+    let mut daily = vec![0; 365];
+    daily[364] = 1115;
+    assert_themes(&out, 1115, daily, 1);
+}

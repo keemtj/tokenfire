@@ -1,0 +1,378 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+    <img alt="tokenfire 吉祥物 TOCHI 與 BURNIE" src="assets/readme/hero-light.svg" width="320">
+  </picture>
+</p>
+
+<h1 align="center">tokenfire</h1>
+
+<p align="center">
+  <strong>把你的 AI 寫程式 token 用量,變成 GitHub 個人頁面上會動的像素徽章。</strong>
+  <br>
+  從本機的 Claude Code 與 Codex 紀錄檔統計 token。<strong>不需要伺服器,完全免費。</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/No%20Server-No%20Cost-e8590c?labelColor=333333" alt="No Server, No Cost">
+  <a href="https://github.com/keemtj/tokenfire/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/keemtj/tokenfire/ci.yml?branch=main&label=CI&labelColor=333333" alt="CI status"></a>
+  <a href="#授權"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-666666?labelColor=333333" alt="License: MIT OR Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-666666?labelColor=333333" alt="Platform: macOS">
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>繁體中文</strong>
+  <br>
+  <a href="#快速開始">快速開始</a> ·
+  <a href="#展示">展示</a> ·
+  <a href="#加到個人頁面-readme">加到 README</a> ·
+  <a href="#常見問題與疑難排解">常見問題</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg">
+    <img alt="作者實際的 tokenfire scene card(每天更新)" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg">
+  </picture>
+</p>
+
+- 從本機保留的 **Claude Code** 與 **Codex** 紀錄檔統計 token。
+- 累計 token 增加時,吉祥物會經歷 **11 個等級**的成長。
+- **不需要伺服器,完全免費。** 徽章存放在你自己的 GitHub gist,每天更新一次。
+- 提示詞、程式碼和檔案路徑絕不會離開你的電腦。實際上傳了哪些內容,請見[隱私](#隱私)。
+
+*最上方的卡片是作者實際的徽章,每天更新。下方的展示使用範例資料。*
+
+> 本譯文以英文版為基礎。如有出入,以[英文版](README.md)為準。
+
+## 目錄
+
+- [展示](#展示)
+- [快速開始](#快速開始)
+- [安裝](#安裝)
+- [產生徽章](#產生徽章)
+- [加到個人頁面 README](#加到個人頁面-readme)
+- [每日自動同步](#每日自動同步)
+- [等級](#等級)
+- [指令](#指令)
+- [隱私](#隱私)
+- [常見問題與疑難排解](#常見問題與疑難排解)
+- [解除安裝](#解除安裝)
+- [參與貢獻](#參與貢獻)
+- [授權](#授權)
+
+## 展示
+
+共有四種主題,每種都有淺色與深色版本。每次同步都會上傳全部四種,所以只要改一個 URL 就能隨時切換主題。
+
+下方圖片依彼此實際的尺寸比例顯示。
+
+**`scene-card`**(846×225):吉祥物、一年的每日使用紀錄與連續使用天數
+
+<img alt="scene-card" src="assets/readme/scene-card-burnie-light.svg" width="761">
+
+**`compact`**(336×64):小巧的單行徽章
+
+<img alt="compact" src="assets/readme/compact-tochi-light.svg" width="302">
+
+**`kiln-gauge`**(448×146):距離下一個等級的進度
+
+<img alt="kiln-gauge" src="assets/readme/kiln-gauge-burnie-light.svg" width="403">
+
+**`achievement-card`**(504×174):等級、累計量與連續使用印章
+
+<img alt="achievement-card" src="assets/readme/achievement-card-burnie-light.svg" width="454">
+
+### 吉祥物
+
+二選一。**TOCHI**(預設)是橘色火焰男孩,**BURNIE** 是戴著蝴蝶結的粉彩色火焰女孩。
+
+<img alt="從 Lv.0 到 Lv.10 的 TOCHI 與 BURNIE" src="assets/readme/mascots.svg">
+
+## 快速開始
+
+```sh
+# 1. 安裝(需要 Rust 與 GitHub CLI)
+cargo install --git https://github.com/keemtj/tokenfire tokenfire
+
+# 2. 以 gist 權限登入 GitHub
+gh auth login --scopes gist
+
+# 3. 在本機預覽,不會上傳任何東西
+tokenfire sync --dry-run
+
+# 4. 建立 gist 並取得 README 程式碼片段
+tokenfire sync
+
+# 5. 每天 04:00 自動更新(macOS)
+tokenfire schedule on
+```
+
+把第 4 步拿到的程式碼片段貼到個人頁面 README 就完成了。
+
+## 安裝
+
+### 需求
+
+| 項目 | 用途 |
+|------|------|
+| **macOS** | 每日自動同步使用 launchd。手動執行 `tokenfire sync` 在能編譯 CLI 的作業系統上都可以,但目前只在 macOS 上測試過。 |
+| **Rust**&nbsp;(<code>cargo</code>) | 用來編譯 tokenfire。請從 [rustup.rs](https://rustup.rs/) 安裝。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上傳時向 `gh` 取得 token,且從不儲存 token。請從 [cli.github.com](https://cli.github.com/) 安裝。 |
+| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 用量紀錄檔的來源。 |
+
+### 安裝 CLI
+
+```sh
+cargo install --git https://github.com/keemtj/tokenfire tokenfire
+tokenfire --version
+```
+
+也可以複製儲存庫後自行編譯:
+
+```sh
+git clone https://github.com/keemtj/tokenfire.git
+cd tokenfire
+cargo install --path crates/tokenfire
+```
+
+### 登入 GitHub
+
+```sh
+gh auth login --scopes gist
+```
+
+如果已經登入,用 `gh auth refresh --scopes gist` 補上 gist 權限即可。
+
+## 產生徽章
+
+### 1. 選擇吉祥物(選用)
+
+```sh
+tokenfire mascot burnie   # 或 tokenfire mascot tochi(預設)
+```
+
+### 2. 在本機預覽
+
+```sh
+tokenfire sync --dry-run --out ./tokenfire-preview
+```
+
+讀取紀錄檔,並把所有徽章與 `profile.json` 寫入 `./tokenfire-preview`。用瀏覽器開啟 SVG 檔案確認即可。不會建立或修改任何 gist。
+
+### 3. 建立 gist
+
+第一次執行會詢問你是否同意,所以請直接在終端機執行:
+
+```sh
+tokenfire sync
+```
+
+tokenfire 會在你的帳號下建立兩個 gist:
+
+| gist | 公開範圍 | 內容 |
+|------|----------|------|
+| 徽章&nbsp;gist | **公開** | 8 個主題 SVG、4 個舊檔名別名、`profile.json` |
+| 帳本&nbsp;gist | secret(不會顯示在清單中) | 帳本:依日期與模型統計的 token 數、隨機產生的裝置 ID、UTC 時差。用來備份歷史紀錄。 |
+
+最後會輸出可貼到 README 的 `<picture>` 程式碼片段。
+
+> 已經同意過一次、想用腳本執行?`tokenfire sync --yes` 可以不經詢問直接允許建立公開 gist。
+
+## 加到個人頁面 README
+
+個人頁面 README 是與你的使用者名稱同名的儲存庫(`<you>/<you>`)中的 `README.md`。如果還沒有,請依照 [GitHub 文件](https://docs.github.com/zh/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme)建立。
+
+輸出你想用的主題的程式碼片段:
+
+```sh
+tokenfire snippet                          # scene card 與 compact(舊檔名)
+tokenfire snippet --theme scene-card
+tokenfire snippet --theme compact
+tokenfire snippet --theme kiln-gauge
+tokenfire snippet --theme achievement-card
+```
+
+輸出如下。透過 `<picture>` 標籤,使用 GitHub 深色模式的訪客會看到深色徽章。
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg">
+  <img alt="tokenfire: Lv.6 Beaconfire, 85,947,277,800 tokens burned" src="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg">
+</picture>
+```
+
+之後想換主題,只要把兩個 URL 中的 `scene-card` 換成其他主題名稱即可,不需要重新同步。
+
+小提醒:
+
+- URL 不要帶 commit 雜湊,維持 `/raw/<檔名>` 的形式,徽章就會一直指向最新版本。
+- 想顯示得小一點,可以在 `<img>` 標籤加上 `width="420"`。
+- `alt` 文字會固定為貼上當下的值。需要新的值時,重新執行 `tokenfire snippet` 即可。
+
+## 每日自動同步
+
+```sh
+tokenfire schedule on
+```
+
+這會在 launchd 註冊一個工作,每天 04:00 執行 `tokenfire sync --non-interactive`。如果那時 Mac 正在睡眠,會在喚醒後執行。排程執行不會詢問任何問題,也不會新建 gist,只會更新現有的 gist。
+
+確認方式:
+
+```sh
+launchctl list | grep tokenfire
+tail ~/.tokenfire/logs/sync.log
+tokenfire status
+```
+
+要關閉時執行 `tokenfire schedule off`。
+
+**有好幾台電腦?** 目前一個徽章只包含一台電腦的用量。把多台電腦的用量合併到一個徽章的功能正在規劃中。
+
+**Linux 或 Windows?** 目前還沒有內建的自動同步。你可以用 cron 或工作排程器執行 `tokenfire sync --non-interactive`,但這些平台尚未經過測試。
+
+## 等級
+
+等級依累計 token 總量決定:輸入、輸出與快取 token 全部相加,並合計 Claude Code 與 Codex 的用量。
+
+| 等級 | 階段 | 累計 token |
+|-----:|------|-----------:|
+| 0 | Cold Cinder | 0 |
+| 1 | First Spark | 1 |
+| 2 | Wickglow | 100,000,000 |
+| 3 | Tinderflame | 1,000,000,000 |
+| 4 | Hearthlight | 5,000,000,000 |
+| 5 | High Bonfire | 20,000,000,000 |
+| 6 | Beaconfire | 50,000,000,000 |
+| 7 | Wildblaze | 150,000,000,000 |
+| 8 | Dawnflare | 400,000,000,000 |
+| 9 | Sunburst | 1,000,000,000,000 |
+| 10 | Nova Bloom | 3,000,000,000,000 |
+
+在 1.0 之前,門檻值可能會調整。
+
+> 徽章上的數字是根據本機紀錄檔計算的估計值,可能與實際計費量不同。詳情請見[常見問題](#常見問題與疑難排解)。
+
+**連續使用天數**是到今天為止(如果今天還沒用過,則到昨天為止)不間斷使用的天數。achievement card 上的印章會顯示已達到的最高里程碑:1、3、7、14、21、30、60、90、180 或 365 天。
+
+## 指令
+
+| 指令 | 功能 |
+|------|------|
+| <code>tokenfire&nbsp;sync</code> | 收集紀錄檔、繪製徽章並更新 gist |
+| <code>tokenfire&nbsp;sync&nbsp;--dry-run</code> | 只在本機計算與繪製,不動 gist |
+| `tokenfire sync --out <DIR>` | 把徽章與 `profile.json` 存到這個資料夾(正式同步的預設位置:`~/.tokenfire/out`) |
+| <code>tokenfire&nbsp;sync&nbsp;--yes</code> | 不經詢問直接允許建立公開 gist |
+| `tokenfire sync --non-interactive` | 供排程執行使用。不詢問任何問題,也不建立 gist |
+| <code>tokenfire&nbsp;status</code> | 顯示吉祥物、等級、累計量、上次同步時間,以及是否已連結 gist |
+| `tokenfire snippet [--theme <THEME>]` | 輸出 README 程式碼片段。主題:`scene-card`、`compact`、`kiln-gauge`、`achievement-card` |
+| `tokenfire mascot <tochi\|burnie>` | 變更下次同步使用的吉祥物 |
+| `tokenfire import-stats --force` | 重新匯入 Claude Code 統計快照(見常見問題) |
+| `tokenfire schedule on` / `off` | 開啟或關閉每天 04:00 的自動同步(macOS) |
+
+### 徽章 gist 中的檔案
+
+| 檔案 | 內容 |
+|------|------|
+| `scene-card-light.svg`, `scene-card-dark.svg` | scene card |
+| `compact-light.svg`, `compact-dark.svg` | compact 徽章 |
+| `kiln-gauge-light.svg`, `kiln-gauge-dark.svg` | kiln gauge |
+| `achievement-card-light.svg`, `achievement-card-dark.svg` | achievement card |
+| `card-light.svg`, `card-dark.svg` | 與 scene card 相同(相容舊的程式碼片段) |
+| `badge-light.svg`, `badge-dark.svg` | 與 compact 相同(相容舊的程式碼片段) |
+| `profile.json` | `level`、`mascot`、`stage_name`、`total_tokens`、`updated_at` |
+
+## 隱私
+
+```mermaid
+flowchart TD
+    logs["Claude Code / Codex 紀錄檔<br/>~/.claude · ~/.codex"] -->|只擷取 token 數| local["你的電腦<br/>~/.tokenfire"]
+    local --> pub["公開 gist<br/>徽章 · profile.json<br/><i>任何人都看得到</i>"]
+    local --> sec["secret gist<br/>依日期與模型統計的 token 數 · 裝置 ID · UTC 時差<br/><i>知道 URL 的人</i>"]
+    logs -.-x|不會上傳| nx["提示詞 · 回應 · 程式碼<br/>檔名 · 專案路徑"]
+```
+
+- GitHub token 在上傳時透過 `gh auth token` 取得,從不寫入磁碟。
+- secret gist 不會顯示在清單中,但知道 URL 的人都能讀取。
+- 第一次執行 `tokenfire sync` 時,會在建立任何東西之前先詢問你。
+- 本機資料存放在 `~/.tokenfire`(可用 `TOKENFIRE_HOME` 變更)。
+
+## 常見問題與疑難排解
+
+<details>
+<summary><strong>個人頁面上的徽章沒有變化。</strong></summary>
+<br>
+
+> GitHub 會快取個人頁面上的圖片,新徽章可能要過幾個小時才會出現。直接開啟 gist 的 raw URL 可以看到最新的檔案。如果那裡也是舊的,請檢查 `~/.tokenfire/logs/sync.log` 並執行 `tokenfire status`。
+
+</details>
+
+<details>
+<summary><strong>累計量看起來比帳單大。</strong></summary>
+<br>
+
+> Claude Code 會在一段時間後刪除舊的工作階段紀錄。為了保留更早的歷史,tokenfire 會一次性匯入 `~/.claude/stats-cache.json`。這個檔案統計的數量可能比實際計費的回應多。另外快取 token 也會計入,而它通常佔最大比例。
+
+</details>
+
+<details>
+<summary><strong>不小心刪掉了 gist。</strong></summary>
+<br>
+
+> 在終端機執行 `tokenfire sync`。排程執行不會建立 gist,所以需要你親自回答同意提示。gist ID 會改變,請用 `tokenfire snippet` 更新 README 中的 URL。
+
+</details>
+
+<details>
+<summary><strong>找不到 <code>gh</code>,或驗證失敗。</strong></summary>
+<br>
+
+> 安裝 GitHub CLI 並執行 `gh auth login --scopes gist`。tokenfire 會在 `PATH` 中尋找 `gh`,找不到時使用 `/opt/homebrew/bin/gh`。
+
+</details>
+
+<details>
+<summary><strong>紀錄檔在其他資料夾。</strong></summary>
+<br>
+
+> 設定各工具本身使用的環境變數 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME`。
+
+</details>
+
+<details>
+<summary><strong>可以只用 compact 徽章嗎?</strong></summary>
+<br>
+
+> 可以。每次都會上傳所有主題,要顯示哪一個由你的 README 決定。
+
+</details>
+
+<details>
+<summary><strong>為什麼 CLI 輸出是韓文?</strong></summary>
+<br>
+
+> 第一個版本是作者為了自己使用而做的。預計會支援英文訊息。
+
+</details>
+
+## 解除安裝
+
+```sh
+tokenfire schedule off
+cargo uninstall tokenfire
+rm -rf ~/.tokenfire
+```
+
+接著到 [gist.github.com](https://gist.github.com/) 刪除那兩個 gist,並從 README 移除程式碼片段。
+
+## 參與貢獻
+
+歡迎回報 bug 與提交 pull request。請參閱 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 授權
+
+你可以任選以下兩種授權之一:
+
+- Apache License, Version 2.0([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license([LICENSE-MIT](LICENSE-MIT))

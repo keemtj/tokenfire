@@ -1,0 +1,378 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+    <img alt="tokenfire のマスコット TOCHI と BURNIE" src="assets/readme/hero-light.svg" width="320">
+  </picture>
+</p>
+
+<h1 align="center">tokenfire</h1>
+
+<p align="center">
+  <strong>AI コーディングのトークン使用量を、GitHub プロフィール用の動くドット絵バッジに。</strong>
+  <br>
+  手元の Claude Code と Codex のログからトークンを数えます。<strong>サーバー不要、費用ゼロ。</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/No%20Server-No%20Cost-e8590c?labelColor=333333" alt="No Server, No Cost">
+  <a href="https://github.com/keemtj/tokenfire/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/keemtj/tokenfire/ci.yml?branch=main&label=CI&labelColor=333333" alt="CI status"></a>
+  <a href="#ライセンス"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-666666?labelColor=333333" alt="License: MIT OR Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-666666?labelColor=333333" alt="Platform: macOS">
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <strong>日本語</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a>
+  <br>
+  <a href="#クイックスタート">クイックスタート</a> ·
+  <a href="#ギャラリー">ギャラリー</a> ·
+  <a href="#プロフィール-readme-に貼る">README に貼る</a> ·
+  <a href="#faq-とトラブルシューティング">FAQ</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-dark.svg">
+    <img alt="作者の実際の tokenfire scene card(毎日更新)" src="https://gist.githubusercontent.com/keemtj/0ae281fbfd2de00bb06229c9a371e3ea/raw/scene-card-light.svg">
+  </picture>
+</p>
+
+- 手元に残っている **Claude Code** と **Codex** のログからトークンを数えます。
+- 累計トークンが増えると、マスコットが **11 段階**で成長します。
+- **サーバー不要、費用ゼロ。** バッジは自分の GitHub gist に置かれ、1 日 1 回更新されます。
+- プロンプト、コード、ファイルパスがマシンの外に出ることはありません。アップロードされる内容は[プライバシー](#プライバシー)にまとめています。
+
+*いちばん上のカードは作者の実際のバッジで、毎日更新されます。下のギャラリーはサンプルデータです。*
+
+> 翻訳は英語版をもとにしています。内容が異なる場合は[英語版](README.md)が正です。
+
+## 目次
+
+- [ギャラリー](#ギャラリー)
+- [クイックスタート](#クイックスタート)
+- [インストール](#インストール)
+- [バッジを作る](#バッジを作る)
+- [プロフィール README に貼る](#プロフィール-readme-に貼る)
+- [毎日の自動同期](#毎日の自動同期)
+- [レベル](#レベル)
+- [コマンド](#コマンド)
+- [プライバシー](#プライバシー)
+- [FAQ とトラブルシューティング](#faq-とトラブルシューティング)
+- [アンインストール](#アンインストール)
+- [コントリビュート](#コントリビュート)
+- [ライセンス](#ライセンス)
+
+## ギャラリー
+
+テーマは 4 種類で、それぞれライトとダークがあります。同期のたびに 4 種類すべてをアップロードするので、URL を 1 つ変えるだけでいつでもテーマを切り替えられます。
+
+下の画像は、互いの実際のサイズ比のまま表示しています。
+
+**`scene-card`**(846×225):マスコット、1 年分の使用記録、連続使用日数
+
+<img alt="scene-card" src="assets/readme/scene-card-burnie-light.svg" width="761">
+
+**`compact`**(336×64):小さな 1 行バッジ
+
+<img alt="compact" src="assets/readme/compact-tochi-light.svg" width="302">
+
+**`kiln-gauge`**(448×146):次のレベルまでの進み具合
+
+<img alt="kiln-gauge" src="assets/readme/kiln-gauge-burnie-light.svg" width="403">
+
+**`achievement-card`**(504×174):レベル、累計、連続使用の印章
+
+<img alt="achievement-card" src="assets/readme/achievement-card-burnie-light.svg" width="454">
+
+### マスコット
+
+どちらか 1 つを選びます。**TOCHI**(トチ、デフォルト)はオレンジの炎の男の子、**BURNIE**(バーニー)はリボンをつけたパステルピンクの炎の女の子です。
+
+<img alt="Lv.0 から Lv.10 までの TOCHI と BURNIE" src="assets/readme/mascots.svg">
+
+## クイックスタート
+
+```sh
+# 1. インストール(Rust と GitHub CLI が必要です)
+cargo install --git https://github.com/keemtj/tokenfire tokenfire
+
+# 2. gist 権限つきで GitHub にログイン
+gh auth login --scopes gist
+
+# 3. ローカルでプレビュー。何もアップロードしません。
+tokenfire sync --dry-run
+
+# 4. gist を作成して README 用スニペットを受け取る
+tokenfire sync
+
+# 5. 毎日 04:00 に自動更新(macOS)
+tokenfire schedule on
+```
+
+手順 4 のスニペットをプロフィール README に貼れば完了です。
+
+## インストール
+
+### 必要なもの
+
+| 項目 | 理由 |
+|------|------|
+| **macOS** | 毎日の自動同期に launchd を使います。手動の `tokenfire sync` は CLI がビルドできる OS なら動きますが、検証済みなのは macOS だけです。 |
+| **Rust**&nbsp;(<code>cargo</code>) | tokenfire のビルドに使います。[rustup.rs](https://rustup.rs/) からインストールします。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | アップロードのたびに `gh` からトークンを受け取り、トークンは保存しません。[cli.github.com](https://cli.github.com/) からインストールします。 |
+| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 使用量ログの読み取り元です。 |
+
+### CLI のインストール
+
+```sh
+cargo install --git https://github.com/keemtj/tokenfire tokenfire
+tokenfire --version
+```
+
+リポジトリをクローンしてビルドすることもできます。
+
+```sh
+git clone https://github.com/keemtj/tokenfire.git
+cd tokenfire
+cargo install --path crates/tokenfire
+```
+
+### GitHub へのログイン
+
+```sh
+gh auth login --scopes gist
+```
+
+すでにログイン済みなら、`gh auth refresh --scopes gist` で gist 権限だけを追加します。
+
+## バッジを作る
+
+### 1. マスコットを選ぶ(任意)
+
+```sh
+tokenfire mascot burnie   # または tokenfire mascot tochi(デフォルト)
+```
+
+### 2. ローカルでプレビュー
+
+```sh
+tokenfire sync --dry-run --out ./tokenfire-preview
+```
+
+ログを読み込み、すべてのバッジと `profile.json` を `./tokenfire-preview` に書き出します。SVG ファイルをブラウザで開いて確認してください。gist の作成や変更は一切しません。
+
+### 3. gist を作成する
+
+最初は同意を求める質問が出るので、ターミナルで直接実行します。
+
+```sh
+tokenfire sync
+```
+
+自分のアカウントに gist が 2 つ作られます。
+
+| gist | 公開範囲 | 内容 |
+|------|----------|------|
+| バッジ&nbsp;gist | **公開** | テーマ SVG 8 枚、旧ファイル名の別名 4 枚、`profile.json` |
+| 台帳&nbsp;gist | secret(一覧に表示されない) | 台帳:日付別・モデル別のトークン数、ランダムなデバイス ID、UTC オフセット。履歴のバックアップです。 |
+
+最後に README 用の `<picture>` スニペットを表示します。
+
+> 一度同意したあとでスクリプトから実行したい場合は、`tokenfire sync --yes` で確認なしに公開 gist の作成を許可できます。
+
+## プロフィール README に貼る
+
+プロフィール README は、ユーザー名と同じ名前のリポジトリ(`<you>/<you>`)にある `README.md` です。まだない場合は [GitHub のドキュメント](https://docs.github.com/ja/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme)に従って作成します。
+
+使いたいテーマのスニペットを表示します。
+
+```sh
+tokenfire snippet                          # scene card と compact(旧ファイル名)
+tokenfire snippet --theme scene-card
+tokenfire snippet --theme compact
+tokenfire snippet --theme kiln-gauge
+tokenfire snippet --theme achievement-card
+```
+
+出力は次のようになります。`<picture>` タグのおかげで、GitHub をダークモードで見ている人にはダークのバッジが表示されます。
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg">
+  <img alt="tokenfire: Lv.6 Beaconfire, 85,947,277,800 tokens burned" src="https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg">
+</picture>
+```
+
+あとでテーマを変えるときは、2 つの URL の `scene-card` を別のテーマ名に置き換えるだけです。同期し直す必要はありません。
+
+ヒント:
+
+- URL にはコミットハッシュを入れず、`/raw/<ファイル名>` の形のままにします。そうすれば常に最新のバッジを指します。
+- 小さく表示したいときは、`<img>` タグに `width="420"` を付けます。
+- `alt` の文言は貼り付けた時点の値で固定されます。新しい値がほしいときは `tokenfire snippet` を再実行します。
+
+## 毎日の自動同期
+
+```sh
+tokenfire schedule on
+```
+
+launchd にジョブを登録し、毎日 04:00 に `tokenfire sync --non-interactive` を実行します。その時刻に Mac がスリープしていた場合は、復帰したときに実行されます。予約実行は何も質問せず、gist を新しく作ることもありません。既存の gist を更新するだけです。
+
+確認方法:
+
+```sh
+launchctl list | grep tokenfire
+tail ~/.tokenfire/logs/sync.log
+tokenfire status
+```
+
+止めるときは `tokenfire schedule off` を実行します。
+
+**複数のコンピューターを使っている場合は?** 今のところ、1 つのバッジには 1 台分の使用量しか入りません。複数台の使用量を 1 つのバッジにまとめる機能は予定しています。
+
+**Linux や Windows では?** まだ組み込みの自動同期はありません。cron やタスク スケジューラから `tokenfire sync --non-interactive` を実行することはできますが、これらの環境はまだ検証していません。
+
+## レベル
+
+レベルは累計トークンで決まります。入力・出力・キャッシュのトークンをすべて足し、Claude Code と Codex の使用量を合算します。
+
+| レベル | 段階 | 累計トークン |
+|------:|------|-------------:|
+| 0 | Cold Cinder | 0 |
+| 1 | First Spark | 1 |
+| 2 | Wickglow | 100,000,000 |
+| 3 | Tinderflame | 1,000,000,000 |
+| 4 | Hearthlight | 5,000,000,000 |
+| 5 | High Bonfire | 20,000,000,000 |
+| 6 | Beaconfire | 50,000,000,000 |
+| 7 | Wildblaze | 150,000,000,000 |
+| 8 | Dawnflare | 400,000,000,000 |
+| 9 | Sunburst | 1,000,000,000,000 |
+| 10 | Nova Bloom | 3,000,000,000,000 |
+
+しきい値は 1.0 までに調整されることがあります。
+
+> バッジの数値はローカルログから計算した推定値で、実際の請求量とは異なる場合があります。詳しくは [FAQ](#faq-とトラブルシューティング) をご覧ください。
+
+**連続使用日数**は、今日(今日まだ使っていなければ昨日)まで 1 日も欠かさず使った日数です。achievement card の印章には、到達した最も高い節目(1、3、7、14、21、30、60、90、180、365 日)が表示されます。
+
+## コマンド
+
+| コマンド | 内容 |
+|----------|------|
+| <code>tokenfire&nbsp;sync</code> | ログを集めてバッジを描き、gist を更新します |
+| <code>tokenfire&nbsp;sync&nbsp;--dry-run</code> | ローカルで計算と描画だけを行い、gist には触れません |
+| `tokenfire sync --out <DIR>` | バッジと `profile.json` をこのフォルダに保存します(通常の同期でのデフォルト:`~/.tokenfire/out`) |
+| <code>tokenfire&nbsp;sync&nbsp;--yes</code> | 確認なしに公開 gist の作成を許可します |
+| `tokenfire sync --non-interactive` | 予約実行用です。何も質問せず、gist を作りません |
+| <code>tokenfire&nbsp;status</code> | マスコット、レベル、累計、最終同期、gist の連携状態を表示します |
+| `tokenfire snippet [--theme <THEME>]` | README 用スニペットを表示します。テーマ:`scene-card`、`compact`、`kiln-gauge`、`achievement-card` |
+| `tokenfire mascot <tochi\|burnie>` | 次回の同期から使うマスコットを変えます |
+| `tokenfire import-stats --force` | Claude Code の統計スナップショットを取り込み直します(FAQ 参照) |
+| `tokenfire schedule on` / `off` | 毎日 04:00 の自動同期をオン・オフします(macOS) |
+
+### バッジ gist に置かれるファイル
+
+| ファイル | 内容 |
+|----------|------|
+| `scene-card-light.svg`, `scene-card-dark.svg` | scene card |
+| `compact-light.svg`, `compact-dark.svg` | compact バッジ |
+| `kiln-gauge-light.svg`, `kiln-gauge-dark.svg` | kiln gauge |
+| `achievement-card-light.svg`, `achievement-card-dark.svg` | achievement card |
+| `card-light.svg`, `card-dark.svg` | scene card と同じ(古いスニペット用) |
+| `badge-light.svg`, `badge-dark.svg` | compact と同じ(古いスニペット用) |
+| `profile.json` | `level`、`mascot`、`stage_name`、`total_tokens`、`updated_at` |
+
+## プライバシー
+
+```mermaid
+flowchart TD
+    logs["Claude Code / Codex のログ<br/>~/.claude · ~/.codex"] -->|トークン数だけを抽出| local["自分のコンピューター<br/>~/.tokenfire"]
+    local --> pub["公開 gist<br/>バッジ · profile.json<br/><i>誰でも見られる</i>"]
+    local --> sec["secret gist<br/>日付別・モデル別のトークン数 · デバイス ID · UTC オフセット<br/><i>URL を知っている人</i>"]
+    logs -.-x|アップロードしない| nx["プロンプト · 応答 · コード<br/>ファイル名 · プロジェクトのパス"]
+```
+
+- GitHub のトークンはアップロード時に `gh auth token` から受け取り、ディスクには書き込みません。
+- secret gist は一覧に表示されませんが、URL を知っている人は誰でも読めます。
+- 初めて `tokenfire sync` を実行すると、何かを作る前に必ず確認します。
+- ローカルデータは `~/.tokenfire` に保存します(`TOKENFIRE_HOME` で変更できます)。
+
+## FAQ とトラブルシューティング
+
+<details>
+<summary><strong>プロフィールのバッジが変わりません。</strong></summary>
+<br>
+
+> GitHub はプロフィールページの画像をキャッシュするため、新しいバッジが表示されるまで数時間かかることがあります。gist の raw URL を直接開くと最新のファイルを確認できます。そちらも古い場合は、`~/.tokenfire/logs/sync.log` を確認し、`tokenfire status` を実行してください。
+
+</details>
+
+<details>
+<summary><strong>累計が請求額より大きく見えます。</strong></summary>
+<br>
+
+> Claude Code は古いセッションログを一定期間で削除します。tokenfire はそれ以前の履歴を残すために `~/.claude/stats-cache.json` を一度だけ取り込みます。このファイルは実際に請求された応答より多く数えることがあります。また、キャッシュトークンも数えており、ふつうはこれがいちばん大きな割合を占めます。
+
+</details>
+
+<details>
+<summary><strong>誤って gist を削除しました。</strong></summary>
+<br>
+
+> ターミナルで `tokenfire sync` を実行します。予約実行は gist を作らないので、同意の質問には自分で答える必要があります。gist ID が変わるので、`tokenfire snippet` で README の URL も更新してください。
+
+</details>
+
+<details>
+<summary><strong><code>gh</code> が見つからない、または認証に失敗します。</strong></summary>
+<br>
+
+> GitHub CLI をインストールし、`gh auth login --scopes gist` を実行します。tokenfire は `PATH` から `gh` を探し、見つからなければ `/opt/homebrew/bin/gh` を使います。
+
+</details>
+
+<details>
+<summary><strong>ログが別のフォルダにあります。</strong></summary>
+<br>
+
+> それぞれのツールが使う環境変数 `CLAUDE_CONFIG_DIR` または `CODEX_HOME` を設定します。
+
+</details>
+
+<details>
+<summary><strong>compact バッジだけを使えますか?</strong></summary>
+<br>
+
+> はい。毎回すべてのテーマがアップロードされ、どれを見せるかは README で決まります。
+
+</details>
+
+<details>
+<summary><strong>CLI の出力が韓国語なのはなぜですか?</strong></summary>
+<br>
+
+> 最初のバージョンは作者が自分で使うために作ったからです。英語のメッセージに対応する予定です。
+
+</details>
+
+## アンインストール
+
+```sh
+tokenfire schedule off
+cargo uninstall tokenfire
+rm -rf ~/.tokenfire
+```
+
+そのあと [gist.github.com](https://gist.github.com/) で 2 つの gist を削除し、README からスニペットを外します。
+
+## コントリビュート
+
+バグ報告やプルリクエストを歓迎します。[CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
+
+## ライセンス
+
+次のどちらかのライセンスを選んで利用できます。
+
+- Apache License, Version 2.0([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license([LICENSE-MIT](LICENSE-MIT))

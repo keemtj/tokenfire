@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Export the fixed inputs and expected SVGs for the badge tests."""
+
+import json
+from pathlib import Path
+
+from generate import BURNIE, TOCHI, badge, load_mascot, sample_data
+
+
+def main():
+    output = Path(__file__).resolve().parents[2] / "crates/tokenfire-core/tests/golden"
+    output.mkdir(parents=True, exist_ok=True)
+    short = [
+        0, 0, 50_000_000, 100_000_000, 0, 50_000_000, 0,
+        75_000_000, 125_000_000, 210_000_000,
+    ]
+    cases = {
+        "sample": sample_data(85_677_191_711),
+        "maximum": sample_data(999_999_999_999_999),
+        "empty": dict(total=0, streak=0, start="2025-11-30", daily=[0] * 365),
+        "short": dict(total=sum(short), streak=3, start="2025-11-30", daily=short),
+    }
+    mascots = [load_mascot(name) for name in (TOCHI, BURNIE)]
+    for case, data in cases.items():
+        (output / f"scene-card-{case}.json").write_text(
+            json.dumps(data, indent=2) + "\n", encoding="utf-8"
+        )
+        for mascot in mascots:
+            for mode in ("light", "dark"):
+                for theme in ("scene-card", "compact", "kiln-gauge", "achievement-card"):
+                    filename = f"{theme}-{case}-{mascot.name.lower()}-{mode}.svg"
+                    (output / filename).write_bytes(badge(theme, mode, data, mascot))
+
+
+if __name__ == "__main__":
+    main()

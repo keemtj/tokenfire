@@ -1,0 +1,29 @@
+[package]
+name = "tokenfire"
+version = "0.1.0"
+edition = "2021"
+description = "Turn your AI coding token usage into an animated pixel badge for your GitHub profile README"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/keemtj/tokenfire"
+readme = "../../README.md"
+keywords = ["github", "readme", "badge", "claude", "codex"]
+categories = ["command-line-utilities"]
+
+
+[[bin]]
+name = "tokenfire"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4.45", features = ["serde"] }
+clap = { version = "4.6.10", features = ["derive"] }
+dirs = "7.0.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokenfire-core = { version = "0.1.0", path = "../tokenfire-core" }
+ureq = { version = "3.5.2", features = ["json"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[dev-dependencies]
+quick-xml = "0.42.0"
+tempfile = "3.27.0"
