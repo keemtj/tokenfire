@@ -1,5 +1,5 @@
-use std::path::PathBuf;
 use std::process::ExitCode;
+use std::{fs, io, path::PathBuf};
 
 use chrono::{Days, Local};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
@@ -12,6 +12,7 @@ use tokenfire::snippet::{alt_text, badge_snippet, picture_snippet, theme_snippet
 use tokenfire::sync::{
     force_import_locked, print_report, run_sync, write_outputs, SyncLock, SyncOptions,
 };
+use tokenfire::ui::Ui;
 use tokenfire_core::cache::MessageCache;
 use tokenfire_core::collect::claude::{claude_log_files, parse_claude_file};
 use tokenfire_core::ledger::{all_time, build_days, DeviceLedger};
@@ -26,10 +27,10 @@ use tokenfire_core::Agent;
 
 /// AI 코딩 토큰 사용량을 도트 불꽃으로 보여 주는 README 배지 생성기
 #[derive(Parser)]
-#[command(name = "tokenfire", version, about)]
+#[command(name = "tokenfire", version, about, color = clap::ColorChoice::Never)]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
@@ -104,10 +105,24 @@ fn theme_parser() -> impl TypedValueParser<Value = Theme> {
 }
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let cli = Cli::parse();
+    let scheduled = matches!(
+        &cli.command,
+        Some(Command::Sync {
+            non_interactive: true,
+            ..
+        })
+    );
+    match run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("오류: {message}");
+            let stderr = Ui::stderr();
+            let stderr = if scheduled {
+                stderr.without_style()
+            } else {
+                stderr
+            };
+            stderr.error(&format!("오류: {message}"));
             ExitCode::FAILURE
         }
     }
@@ -115,7 +130,11 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), String> {
     let paths = Paths::from_env();
-    match cli.command {
+    let ui = Ui::stdout();
+    let Some(command) = cli.command else {
+        return welcome(&paths, &ui);
+    };
+    match command {
         Command::Sync {
             dry_run,
             out,
@@ -131,14 +150,14 @@ fn run(cli: Cli) -> Result<(), String> {
             };
             run_sync(&paths, &opts).map_err(|e| e.to_string())
         }
-        Command::Status => status(&paths),
-        Command::Snippet { theme } => snippet(&paths, theme),
+        Command::Status => status(&paths, &ui),
+        Command::Snippet { theme } => snippet(&paths, theme, &ui),
         Command::Mascot { mascot } => {
             let _lock = SyncLock::acquire(&paths).map_err(|e| e.to_string())?;
             let mut cfg = Config::load_or_init(&paths).map_err(|e| e.to_string())?;
             cfg.mascot = mascot;
             cfg.save(&paths).map_err(|e| e.to_string())?;
-            println!("마스코트를 {}로 바꿨습니다.", mascot.name());
+            ui.ok(&format!("마스코트를 {}로 바꿨습니다.", mascot.name()));
             Ok(())
         }
         Command::ImportStats { force } => {
@@ -150,7 +169,7 @@ fn run(cli: Cli) -> Result<(), String> {
             let (rendered, report) = force_import_locked(&lock, &paths, &cfg, Local::now())
                 .map_err(|e| e.to_string())?;
             write_outputs(&lock, &paths.home.join("out"), &rendered).map_err(|e| e.to_string())?;
-            println!("통계 스냅샷을 다시 가져왔습니다.");
+            ui.ok("통계 스냅샷을 다시 가져왔습니다.");
             print_report(&report);
             Ok(())
         }
@@ -158,68 +177,100 @@ fn run(cli: Cli) -> Result<(), String> {
             action: ScheduleAction::On,
         } => {
             let plist = schedule::install(&paths).map_err(|e| e.to_string())?;
-            println!("매일 04:00 자동 동기화를 켰습니다: {}", plist.display());
+            ui.ok(&format!(
+                "매일 04:00 자동 동기화를 켰습니다: {}",
+                plist.display()
+            ));
             Ok(())
         }
         Command::Schedule {
             action: ScheduleAction::Off,
         } => {
             schedule::uninstall().map_err(|e| e.to_string())?;
-            println!("자동 동기화를 껐습니다.");
+            ui.ok("자동 동기화를 껐습니다.");
             Ok(())
         }
         Command::Debug {
             command: DebugCommand::CompareStats,
-        } => compare_stats(&paths),
+        } => compare_stats(&paths, &ui),
     }
 }
 
-fn status(paths: &Paths) -> Result<(), String> {
+fn welcome(paths: &Paths, ui: &Ui) -> Result<(), String> {
+    match stored_level_summary(paths)? {
+        Some(summary) => ui.line(&summary),
+        None => ui.line("아직 동기화하지 않았습니다."),
+    }
+    ui.line("");
+    ui.line("tokenfire sync     배지를 만들고 동기화합니다.");
+    ui.line("tokenfire snippet  README 스니펫을 다시 출력합니다.");
+    ui.line("tokenfire --help   명령 사용법을 확인합니다.");
+    Ok(())
+}
+
+fn stored_level_summary(paths: &Paths) -> Result<Option<String>, String> {
+    let cfg = match fs::read(paths.config_file()) {
+        Ok(data) => serde_json::from_slice::<Config>(&data).map_err(|e| e.to_string())?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    match DeviceLedger::load(&paths.ledger_file(&cfg.device_id)) {
+        Ok(ledger) => Ok(Some(level_summary(&cfg, &ledger))),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn level_summary(cfg: &Config, ledger: &DeviceLedger) -> String {
+    let total = all_time(ledger).total();
+    let level = level_for(total);
+    let mascot = Mascot::builtin(cfg.mascot);
+    format!(
+        "{} · Lv.{level} {}, {} tokens",
+        mascot.name(),
+        mascot.stage_name(level),
+        format_commas(total)
+    )
+}
+
+fn status(paths: &Paths, ui: &Ui) -> Result<(), String> {
     let cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
-    println!("기기: {}", cfg.device_label);
+    ui.line(&format!("기기: {}", cfg.device_label));
     let ledger = match DeviceLedger::load(&paths.ledger_file(&cfg.device_id)) {
         Ok(l) => l,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            println!(
-                "아직 동기화한 적이 없습니다. `tokenfire sync --dry-run`으로 먼저 확인해 보세요."
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            ui.line(
+                "아직 동기화한 적이 없습니다. `tokenfire sync --dry-run`으로 먼저 확인해 보세요.",
             );
             return Ok(());
         }
         Err(e) => return Err(e.to_string()),
     };
-    let total = all_time(&ledger).total();
-    let level = level_for(total);
-    let mascot = Mascot::builtin(cfg.mascot);
-    println!(
-        "{} · Lv.{level} {}, {} tokens",
-        mascot.name(),
-        mascot.stage_name(level),
-        format_commas(total)
-    );
-    println!(
+    ui.line(&level_summary(&cfg, &ledger));
+    ui.line(&format!(
         "마지막 동기화: {}",
         ledger
             .updated_at
             .with_timezone(&Local)
             .format("%Y-%m-%d %H:%M")
-    );
+    ));
     match &ledger.stats_snapshot {
-        Some(s) => println!("통계 스냅샷: {} 기준으로 가져옴", s.as_of),
-        None => println!("통계 스냅샷: 없음"),
+        Some(s) => ui.line(&format!("통계 스냅샷: {} 기준으로 가져옴", s.as_of)),
+        None => ui.line("통계 스냅샷: 없음"),
     }
-    println!(
+    ui.line(&format!(
         "공개 gist: {}",
         if cfg.public_gist_id.is_some() {
             "연결됨"
         } else {
             "연결 안 됨"
         }
-    );
+    ));
     Ok(())
 }
 
 /// 저장된 gist ID로 README 스니펫을 다시 출력한다.
-fn snippet(paths: &Paths, theme: Option<Theme>) -> Result<(), String> {
+fn snippet(paths: &Paths, theme: Option<Theme>, ui: &Ui) -> Result<(), String> {
     let cfg = Config::load_or_init(paths).map_err(|e| e.to_string())?;
     let id = cfg
         .public_gist_id
@@ -237,17 +288,17 @@ fn snippet(paths: &Paths, theme: Option<Theme>) -> Result<(), String> {
         &format_commas(total),
     );
     if let Some(theme) = theme {
-        print!("{}", theme_snippet(&login, &id, &alt, theme));
+        ui.snippet(&theme_snippet(&login, &id, &alt, theme));
     } else {
-        print!("{}", picture_snippet(&login, &id, &alt));
-        println!("\n한 줄짜리 작은 배지:\n");
-        print!("{}", badge_snippet(&login, &id, &alt));
+        ui.snippet(&picture_snippet(&login, &id, &alt));
+        ui.line("\n한 줄짜리 작은 배지:\n");
+        ui.snippet(&badge_snippet(&login, &id, &alt));
     }
     Ok(())
 }
 
 /// 로그에서 읽은 합계와 통계 파일을 비교한다. 아무것도 저장하지 않는다.
-fn compare_stats(paths: &Paths) -> Result<(), String> {
+fn compare_stats(paths: &Paths, ui: &Ui) -> Result<(), String> {
     let text = std::fs::read_to_string(paths.stats_cache_file())
         .map_err(|_| "통계 파일(stats-cache.json)을 읽지 못했습니다.".to_string())?;
     let now = Local::now();
@@ -274,23 +325,23 @@ fn compare_stats(paths: &Paths) -> Result<(), String> {
         .unwrap_or(snapshot.as_of);
     let report = compare_report(&snapshot, &daily, &days, from);
 
-    println!("읽은 Claude 로그 파일 {files}개");
+    ui.step(&format!("읽은 Claude 로그 파일 {files}개"));
     if snapshot.per_model.is_empty() {
-        println!(
-            "경고: 스냅샷에 모델이 하나도 없습니다. 비교할 수 없으므로 아래 판단을 믿지 마세요."
+        ui.warn(
+            "경고: 스냅샷에 모델이 하나도 없습니다. 비교할 수 없으므로 아래 판단을 믿지 마세요.",
         );
     }
     if daily.is_empty() {
-        println!("경고: 날짜별 통계(dailyModelTokens)가 비어 있습니다. 날짜별 비교는 건너뜁니다.");
+        ui.warn("경고: 날짜별 통계(dailyModelTokens)가 비어 있습니다. 날짜별 비교는 건너뜁니다.");
     }
-    print!("{report}");
-    println!(
+    ui.line(report.to_string().trim_end_matches('\n'));
+    ui.line(&format!(
         "snapshot_usable: {}",
         if snapshot_usable(&report) {
             "PASS"
         } else {
             "FAIL"
         }
-    );
+    ));
     Ok(())
 }

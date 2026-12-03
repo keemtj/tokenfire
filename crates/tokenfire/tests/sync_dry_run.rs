@@ -75,6 +75,49 @@ fn now() -> DateTime<Local> {
 }
 
 #[test]
+fn plain_output_has_no_escape() {
+    let env = Env::new();
+    fs::write(env.paths.claude_dir.join("stats-cache.json"), "{").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_tokenfire"))
+        .args(["sync", "--dry-run"])
+        .env("TOKENFIRE_HOME", &env.paths.home)
+        .env("CLAUDE_CONFIG_DIR", &env.paths.claude_dir)
+        .env("CODEX_HOME", &env.paths.codex_dir)
+        .env("TERM", "xterm-256color")
+        .env("COLORTERM", "truecolor")
+        .env_remove("NO_COLOR")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(!output.stdout.contains(&0x1b));
+    assert!(!output.stderr.contains(&0x1b));
+    assert!(String::from_utf8(output.stdout)
+        .unwrap()
+        .contains("동기화를 완료했습니다."));
+    assert!(String::from_utf8(output.stderr).unwrap().contains("경고:"));
+}
+
+#[test]
+fn non_interactive_log_lines_unchanged() {
+    use tokenfire::sync::{log_end_line, log_start_line};
+
+    let now = now();
+    let stamp = now.format("%Y-%m-%d %H:%M:%S %:z");
+    assert_eq!(
+        log_start_line(now, true, false),
+        format!("[{stamp}] 동기화를 시작합니다 (예약 실행).")
+    );
+    assert_eq!(
+        log_end_line(now, Ok::<(), &str>(())),
+        format!("[{stamp}] 동기화를 완료했습니다.")
+    );
+    assert_eq!(
+        log_end_line(now, Err("실패 원인")),
+        format!("[{stamp}] 동기화에 실패했습니다: 실패 원인")
+    );
+}
+
+#[test]
 fn dry_run_is_idempotent() {
     let env = Env::new();
     let (r1, s1) = env.run().unwrap();

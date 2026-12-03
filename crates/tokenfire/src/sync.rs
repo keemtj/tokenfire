@@ -26,6 +26,7 @@ use crate::gist::{
 };
 use crate::paths::Paths;
 use crate::snippet::{alt_text, badge_snippet, picture_snippet};
+use crate::ui::Ui;
 
 const LEDGER_SCHEMA_VERSION: u32 = 1;
 const BADGE_DAYS: usize = 365;
@@ -345,18 +346,24 @@ pub fn write_outputs(_lock: &SyncLock, dir: &std::path::Path, r: &Rendered) -> i
 
 /// 동기화 한 번을 실행하고 요약을 `out`에 쓴다.
 pub fn run_sync(paths: &Paths, opts: &SyncOptions) -> Result<(), SyncError> {
-    println!(
-        "{}",
-        log_start_line(opts.now, opts.non_interactive, opts.dry_run)
-    );
-    let result = run_sync_inner(paths, opts);
+    let (ui, stderr) = if opts.non_interactive {
+        (Ui::stdout().without_style(), Ui::stderr().without_style())
+    } else {
+        (Ui::stdout(), Ui::stderr())
+    };
+    ui.line(&log_start_line(
+        opts.now,
+        opts.non_interactive,
+        opts.dry_run,
+    ));
+    let result = run_sync_inner(paths, opts, &ui, &stderr);
     let line = log_end_line(
         Local::now(),
         result.as_ref().map(|_| ()).map_err(|e| e.to_string()),
     );
     match &result {
-        Ok(()) => println!("{line}"),
-        Err(_) => eprintln!("{line}"),
+        Ok(()) => ui.line(&line),
+        Err(_) => stderr.line(&line),
     }
     result
 }
@@ -384,7 +391,12 @@ pub fn log_end_line<E: fmt::Display>(now: DateTime<Local>, result: Result<(), E>
     }
 }
 
-fn run_sync_inner(paths: &Paths, opts: &SyncOptions) -> Result<(), SyncError> {
+fn run_sync_inner(
+    paths: &Paths,
+    opts: &SyncOptions,
+    ui: &Ui,
+    stderr: &Ui,
+) -> Result<(), SyncError> {
     let lock = SyncLock::acquire(paths)?;
     let cfg = Config::load_or_init(paths)?;
     let (rendered, report) = collect_locked(&lock, paths, &cfg, opts.now)?;
@@ -396,12 +408,15 @@ fn run_sync_inner(paths: &Paths, opts: &SyncOptions) -> Result<(), SyncError> {
     if let Some(dir) = &out_dir {
         write_outputs(&lock, dir, &rendered)?;
     }
-    print_report(&report);
+    show_report(&report, ui, stderr);
     if let Some(dir) = &out_dir {
-        println!("카드와 프로필을 {}에 저장했습니다.", dir.display());
+        ui.ok(&format!(
+            "카드와 프로필을 {}에 저장했습니다.",
+            dir.display()
+        ));
     }
     if !opts.dry_run {
-        upload(&lock, paths, &cfg, opts, &rendered, &report)?;
+        upload(&lock, paths, &cfg, opts, &rendered, &report, ui)?;
     }
     Ok(())
 }
@@ -417,16 +432,10 @@ pub fn consent_text(login: &str) -> String {
 }
 
 /// 계정과 공개 범위를 설명하고 `y`를 받았을 때만 true다.
-fn confirm_gists(login: &str) -> bool {
-    println!("{}", consent_text(login));
-    print!("Create these gists? [y/N] ");
-    let _ = io::Write::flush(&mut io::stdout());
-    let mut answer = String::new();
-    io::stdin().read_line(&mut answer).is_ok() && is_yes(&answer)
-}
-
-fn is_yes(answer: &str) -> bool {
-    matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes")
+fn confirm_gists(login: &str, ui: &Ui) -> bool {
+    let consent = consent_text(login);
+    ui.notice(&consent.lines().collect::<Vec<_>>());
+    ui.prompt_yes_no("gist를 만들까요?")
 }
 
 /// 결과물을 gist에 올린다. 잠금을 쥔 채로만 부를 수 있다.
@@ -437,6 +446,7 @@ fn upload(
     opts: &SyncOptions,
     r: &Rendered,
     report: &SyncReport,
+    ui: &Ui,
 ) -> Result<(), SyncError> {
     let gist_err = |e: GistError| SyncError::Gist(e.to_string());
     let interactive = !opts.non_interactive;
@@ -470,9 +480,11 @@ fn upload(
             NextStep::CreateAfterConfirm => {
                 let login = client.login().map_err(gist_err)?;
                 if opts.yes {
-                    println!("GitHub 계정 @{login}에 공개 gist와 secret gist를 만듭니다.");
-                } else if !confirm_gists(&login) {
-                    println!("gist를 만들지 않았습니다. 로컬 파일만 갱신했습니다.");
+                    ui.line(&format!(
+                        "GitHub 계정 @{login}에 공개 gist와 secret gist를 만듭니다."
+                    ));
+                } else if !confirm_gists(&login, ui) {
+                    ui.line("gist를 만들지 않았습니다. 로컬 파일만 갱신했습니다.");
                     return Ok(());
                 }
                 consent_shown = true;
@@ -505,7 +517,7 @@ fn upload(
             NextStep::Abort(reason) => return Err(SyncError::Gist(reason)),
             NextStep::CreateAfterConfirm => {
                 if !consent_shown {
-                    println!("secret gist를 새로 만듭니다. 날짜별·모델별 토큰 수가 올라가며, 목록에는 보이지 않지만 주소를 아는 사람은 읽을 수 있습니다.");
+                    ui.line("secret gist를 새로 만듭니다. 날짜별·모델별 토큰 수가 올라가며, 목록에는 보이지 않지만 주소를 아는 사람은 읽을 수 있습니다.");
                 }
                 let id = client
                     .create(false, SECRET_DESCRIPTION, &secret_files)
@@ -516,7 +528,11 @@ fn upload(
         }
     }
 
-    println!("gist를 갱신했습니다.");
+    ui.ok(if created_public {
+        "gist를 만들었습니다."
+    } else {
+        "gist를 갱신했습니다."
+    });
     if created_public {
         if let Some(id) = &cfg.public_gist_id {
             let login = client.login().map_err(gist_err)?;
@@ -525,27 +541,31 @@ fn upload(
                 report.stage_name,
                 &format_commas(report.total_tokens),
             );
-            println!("README에 아래 스니펫을 붙여 넣어 주세요.\n");
-            print!("{}", picture_snippet(&login, id, &alt));
-            println!("\n한 줄짜리 작은 배지는 아래 스니펫을 쓰세요.\n");
-            print!("{}", badge_snippet(&login, id, &alt));
+            ui.line("README에 아래 스니펫을 붙여 넣어 주세요.\n");
+            ui.snippet(&picture_snippet(&login, id, &alt));
+            ui.line("\n한 줄짜리 작은 배지는 아래 스니펫을 쓰세요.\n");
+            ui.snippet(&badge_snippet(&login, id, &alt));
         }
     }
     Ok(())
 }
 
 pub fn print_report(report: &SyncReport) {
-    println!(
+    show_report(report, &Ui::stdout(), &Ui::stderr());
+}
+
+fn show_report(report: &SyncReport, ui: &Ui, stderr: &Ui) {
+    ui.line(&format!(
         "Lv.{} ({}), 누적 전체 토큰 {}",
         report.level,
         report.stage_name,
         format_commas(report.total_tokens)
-    );
-    println!(
+    ));
+    ui.step(&format!(
         "읽은 로그 파일 {}개, 건너뛴 줄 {}줄",
         report.files, report.skipped_lines
-    );
+    ));
     for w in &report.warnings {
-        eprintln!("경고: {w}");
+        stderr.warn(&format!("경고: {w}"));
     }
 }

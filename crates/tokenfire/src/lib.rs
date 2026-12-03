@@ -6,3 +6,4 @@ pub mod paths;
 pub mod schedule;
 pub mod snippet;
 pub mod sync;
+pub mod ui;
