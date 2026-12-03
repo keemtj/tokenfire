@@ -231,13 +231,16 @@ fn font() -> &'static Font {
 }
 
 pub(super) fn lettering(parent: &mut Element, x: i32, y: i32, text: &str, color: &str, scale: i32) {
+    draw_lettering(parent, x, y, &text.to_uppercase(), color, scale);
+}
+
+fn draw_lettering(parent: &mut Element, x: i32, y: i32, text: &str, color: &str, scale: i32) {
     let font = font();
     let descender = text.contains(',');
     let blank = "0".repeat(font.cell[0] as usize);
     let spacer = "0".repeat(font.spacing as usize);
     let glyphs: Vec<_> = text
         .chars()
-        .flat_map(char::to_uppercase)
         .map(|ch| (ch, &font.glyphs[&ch]))
         .collect();
     let rows = (0..font.cell[1] as usize + usize::from(descender)).map(|row| {
@@ -265,6 +268,32 @@ pub(super) fn lettering(parent: &mut Element, x: i32, y: i32, text: &str, color:
 pub(super) fn text_width(text: &str, scale: i32) -> i32 {
     let font = font();
     ((font.cell[0] + font.spacing) * text.chars().count() as i32 - font.spacing) * scale
+}
+
+pub(super) fn login_signature(
+    parent: &mut Element,
+    login: Option<&str>,
+    (right, baseline): (i32, i32),
+    scale: i32,
+    limit: usize,
+    color: &str,
+) {
+    let Some(login) = login else { return };
+    let login_chars = login
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-');
+    let mut label: String = std::iter::once('@')
+        .chain(login_chars)
+        .take(limit + 1)
+        .collect();
+    if label.len() > limit {
+        label.truncate(limit - 1);
+        label.push('…');
+    }
+    let signature = parent.node("g", [("id", "signature")]);
+    let x = right - text_width(&label, scale);
+    let y = baseline - font().cell[1] * scale;
+    draw_lettering(signature, x, y, &label, color, scale);
 }
 
 pub(super) fn animate(

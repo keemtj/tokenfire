@@ -21,6 +21,7 @@ pub struct BadgeData {
     pub streak: u32,
     pub start: NaiveDate,
     pub daily: Vec<u64>,
+    pub login: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -14,6 +14,7 @@ struct Input {
     streak: u32,
     start: chrono::NaiveDate,
     daily: Vec<u64>,
+    login: Option<String>,
 }
 
 fn assert_theme_matches_goldens(theme: Theme) {
@@ -28,6 +29,7 @@ fn assert_theme_matches_goldens(theme: Theme) {
             streak: input.streak,
             start: input.start,
             daily: input.daily,
+            login: input.login,
         };
         for kind in [MascotKind::Tochi, MascotKind::Burnie] {
             let mascot = Mascot::builtin(kind);
@@ -49,9 +51,30 @@ fn assert_theme_matches_goldens(theme: Theme) {
                 );
                 assert!(actual.len() < 200_000, "{filename}: {} bytes", actual.len());
                 assert!(!actual.contains("<text"), "{filename}: uses SVG text");
+                assert_eq!(
+                    actual.contains(r#"<g id="signature">"#),
+                    data.login.is_some(),
+                    "{filename}"
+                );
                 xmlcmp::assert_normalized_eq(&expected, &actual, &filename);
             }
         }
+    }
+}
+
+#[test]
+fn no_login_no_signature() {
+    let data = BadgeData {
+        total: 34_567_890_123,
+        streak: 1,
+        start: chrono::NaiveDate::from_ymd_opt(2025, 11, 30).unwrap(),
+        daily: vec![34_567_890_123],
+        login: None,
+    };
+    let mascot = Mascot::builtin(MascotKind::Tochi);
+    for theme in Theme::ALL {
+        let svg = render_badge(theme, Look::plain(Mode::Light), &data, mascot);
+        assert!(!svg.contains(r#"id="signature""#), "{}", theme.slug());
     }
 }
 

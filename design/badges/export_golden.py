@@ -4,7 +4,7 @@
 import json
 from pathlib import Path
 
-from generate import BURNIE, SIZES, SKY_MODES, TOCHI, badge, load_mascot, sample_data
+from generate import BURNIE, SAMPLE_LOGIN, SIZES, SKY_MODES, TOCHI, badge, load_mascot, sample_data
 
 
 def main():
@@ -15,10 +15,10 @@ def main():
         75_000_000, 125_000_000, 210_000_000,
     ]
     cases = {
-        "sample": sample_data(85_677_191_711),
-        "maximum": sample_data(999_999_999_999_999),
-        "empty": dict(total=0, streak=0, start="2025-11-30", daily=[0] * 365),
-        "short": dict(total=sum(short), streak=3, start="2025-11-30", daily=short),
+        "sample": dict(sample_data(85_677_191_711), login=SAMPLE_LOGIN),
+        "maximum": dict(sample_data(999_999_999_999_999), login="a2345678901234567890123456789012345678x"),
+        "empty": dict(total=0, streak=0, start="2025-11-30", daily=[0] * 365, login=None),
+        "short": dict(total=sum(short), streak=3, start="2025-11-30", daily=short, login="KeemTJ"),
     }
     mascots = [load_mascot(name) for name in (TOCHI, BURNIE)]
     looks = [(mode, mode, None) for mode in ("light", "dark")]

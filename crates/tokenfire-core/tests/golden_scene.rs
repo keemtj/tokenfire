@@ -14,6 +14,7 @@ struct Input {
     streak: u32,
     start: chrono::NaiveDate,
     daily: Vec<u64>,
+    login: Option<String>,
 }
 
 #[test]
@@ -29,6 +30,7 @@ fn scene_card_matches_all_goldens() {
             streak: input.streak,
             start: input.start,
             daily: input.daily,
+            login: input.login,
         };
         for kind in [MascotKind::Tochi, MascotKind::Burnie] {
             let mascot = Mascot::builtin(kind);

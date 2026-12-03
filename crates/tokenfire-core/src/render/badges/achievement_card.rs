@@ -3,7 +3,7 @@ use chrono::{Datelike, Duration};
 use super::scene_card::{
     daily_bins, landscape, lit_week, record_end, Landscape, PortraitShape, MONTHS,
 };
-use super::svg::{lettering, path, rect, text_width, Element};
+use super::svg::{lettering, login_signature, path, rect, text_width, Element};
 use super::{
     colors, format_commas, latest_bins, level_label, paper_coal, BadgeData, Look, Mascot, Mode,
     Theme,
@@ -113,4 +113,5 @@ pub(super) fn achievement_card(
     rect(card, 14, 146, 476, 1, foil, 0);
     path(card, "M18 153h3v2h2v2h2v2h-2v2h-2v2h-3v-3h2v-4h-2z", foil);
     lettering(card, 34, 155, words, ink, 1);
+    login_signature(card, data.login.as_deref(), (489, 162), 1, 40, muted);
 }

@@ -107,6 +107,7 @@ def sample_data(total=PREVIEW_TOTALS[0]):
 
 
 SAMPLE = sample_data()
+SAMPLE_LOGIN = "tokenfire"
 
 
 def node(parent, tag, **attrs):
@@ -151,7 +152,11 @@ def raster(parent, rows, palette):
 
 
 def lettering(parent, x, y, string, color, scale=1):
-    chars = [FONT["glyphs"][ch] for ch in string.upper()]
+    draw_lettering(parent, x, y, string.upper(), color, scale)
+
+
+def draw_lettering(parent, x, y, string, color, scale):
+    chars = [FONT["glyphs"][ch] for ch in string]
     if "," in string:
         # A one-cell descender keeps the font's comma distinct at README scale.
         blank = "0" * FONT["cell"][0]
@@ -164,6 +169,18 @@ def lettering(parent, x, y, string, color, scale=1):
 
 def text_width(string, scale=1):
     return ((FONT["cell"][0] + FONT["spacing"]) * len(string) - FONT["spacing"]) * scale
+
+
+def login_signature(parent, login, anchor, scale, limit, color):
+    if login is None:
+        return
+    label = "@" + "".join(ch for ch in login if ch.isascii() and (ch.isalnum() or ch == "-"))
+    if len(label) > limit:
+        label = label[:limit - 1] + "…"
+    right, baseline = anchor
+    signature = node(parent, "g", id="signature")
+    draw_lettering(signature, right - text_width(label, scale), baseline - FONT["cell"][1] * scale,
+                   label, color, scale)
 
 
 def level_for(total):
@@ -493,6 +510,7 @@ def scene_card(defs, card, mode, sky, data, mascot):
     rect(card, 218, 91, 604, 122, p["coal"][0], 6)
     rect(card, 219, 92, 602, 120, p["tray"], 5)
     calendar(card, data, 270, 120, 10, 8, p["coal"], p["key"], p["chalk"])
+    login_signature(card, data.get("login"), (822, 221), 1, 40, p["key"])
 
 
 def compact(defs, card, mode, sky, data, mascot):
@@ -510,6 +528,7 @@ def compact(defs, card, mode, sky, data, mascot):
     lettering(card, 78, 48, "TOKENS BURNED", p["sub"])
     coals(defs, card, "week", last_days(data, 7), 285, 49, 1, 6, 4,
           PAPER_COAL if mode == "light" else p["coal"])
+    login_signature(card, data.get("login"), (325, 61), 1, 16, p["sub"])
 
 
 # A stepped cast-iron arch. Every pair of opposing shoulders shares one height.
@@ -596,6 +615,7 @@ def kiln_gauge(defs, card, mode, sky, data, mascot):
             x -= text_width(label)
         lettering(card, x, 104, label, metal)
     lettering(card, 150, 122, f'{total:,} BURNED', ink)
+    login_signature(card, data.get("login"), (427, 140), 1, 40, metal)
 
 
 def achievement_card(defs, card, mode, sky, data, mascot):
@@ -647,6 +667,7 @@ def achievement_card(defs, card, mode, sky, data, mascot):
     path(card, "M18 153h3v2h2v2h2v2h-2v2h-2v2h-3v-3h2v-4h-2z", foil)
     words = "'A LITTLE LIGHT, KEPT DAILY.'" if earned else "'ONE SPARK WILL DO.'"
     lettering(card, 34, 155, words, ink)
+    login_signature(card, data.get("login"), (489, 162), 1, 40, muted)
 
 
 DRAW = {"scene-card": scene_card,
@@ -800,9 +821,9 @@ if __name__ == "__main__":
     parser.add_argument("--sprite-file", type=Path, help="override the selected mascot's JSON file")
     args = parser.parse_args()
     try:
-        generate(SAMPLE, args.mascot, args.sprite_file)
+        generate(dict(SAMPLE, login=SAMPLE_LOGIN), args.mascot, args.sprite_file)
         for total in PREVIEW_TOTALS[1:]:
-            generate(sample_data(total), args.mascot, args.sprite_file,
+            generate(dict(sample_data(total), login=SAMPLE_LOGIN), args.mascot, args.sprite_file,
                      HERE / "out" / "samples" / str(total))
     except FileNotFoundError as exc:
         parser.exit(2, f"Missing sprite asset: {exc.filename}\n")

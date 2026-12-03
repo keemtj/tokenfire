@@ -1,5 +1,5 @@
 use super::scene_card::{daily_bins, landscape, total_label, Landscape, PortraitShape};
-use super::svg::{lettering, rect, text_width, Element};
+use super::svg::{lettering, login_signature, rect, text_width, Element};
 use super::{
     coal_strip, colors, latest_bins, level_label, paper_coal, BadgeData, Look, Mascot, Theme,
 };
@@ -48,4 +48,5 @@ pub(super) fn compact(
         (6, 4),
         paper_coal(look.mode, &colors),
     );
+    login_signature(card, data.login.as_deref(), (325, 61), 1, 16, colors.sub);
 }

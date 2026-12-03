@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use super::scene_card::{daily_bins, landscape, Landscape, PortraitShape, SHOULDERS};
-use super::svg::{lettering, path, rect, text_width, Element};
+use super::svg::{lettering, login_signature, path, rect, text_width, Element};
 use super::{
     coal_strip, colors, format_commas, latest_bins, level_label, BadgeData, Look, Mascot, Mode,
     Theme, LEVEL_THRESHOLDS, MAX_LEVEL,
@@ -221,4 +221,5 @@ pub(super) fn kiln_gauge(
     }
     let total = format!("{} BURNED", format_commas(data.total));
     lettering(card, 150, 122, &total, kiln.ink, 1);
+    login_signature(card, data.login.as_deref(), (427, 140), 1, 40, kiln.metal);
 }

@@ -9,7 +9,7 @@ use super::super::{
     mascot::{Mascot, Stage},
     Look, Mode, Sky,
 };
-use super::svg::{animate, group, lettering, raster, rect, text_width, Element};
+use super::svg::{animate, group, lettering, login_signature, raster, rect, text_width, Element};
 use super::{colors, level_label, BadgeColors, BadgeData, MAX_LEVEL};
 
 pub(super) const MONTHS: [&str; 12] = [
@@ -724,4 +724,5 @@ pub(super) fn scene_card(
     rect(card, 218, 91, 604, 122, p.coal[0], 6);
     rect(card, 219, 92, 602, 120, p.tray, 5);
     calendar(card, data, (270, 120), 10, 8, &p);
+    login_signature(card, data.login.as_deref(), (822, 221), 1, 40, p.key);
 }

@@ -297,6 +297,7 @@ fn badge_data(
         streak,
         start,
         daily,
+        login: None,
     }
 }
 

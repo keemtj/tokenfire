@@ -267,6 +267,7 @@ fn assert_themes(out: &std::path::Path, total: u64, daily: Vec<u64>, streak: u32
         streak,
         start,
         daily,
+        login: None,
     };
     let mascot = Mascot::builtin(MascotKind::Tochi);
     for theme in Theme::ALL {
