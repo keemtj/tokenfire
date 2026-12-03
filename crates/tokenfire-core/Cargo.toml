@@ -6,7 +6,15 @@ description = "Core token collection, ledger and badge rendering for tokenfire"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/keemtj/tokenfire"
 readme = "../../README.md"
-
+keywords = ["github", "badge", "svg", "token-usage"]
+categories = ["rendering"]
+exclude = [
+    "/tests/golden/**",
+    "/tests/golden_scene.rs",
+    "/tests/golden_themes.rs",
+    "/tests/common/**",
+    "/tests/font_sync.rs",
+]
 
 [dependencies]
 chrono = { version = "0.4.45", features = ["serde"] }

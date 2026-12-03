@@ -97,9 +97,23 @@ pub fn next_run(now: DateTime<Local>) -> DateTime<Local> {
     }
 }
 
+fn launch_path(real: &Path) -> PathBuf {
+    if real.is_absolute() && real.ends_with("bin/tokenfire") {
+        let prefix = real
+            .ancestors()
+            .nth(3)
+            .filter(|rack| rack.ends_with("Cellar/tokenfire"))
+            .and_then(|rack| rack.ancestors().nth(2));
+        if let Some(prefix) = prefix {
+            return prefix.join("opt/tokenfire/bin/tokenfire");
+        }
+    }
+    real.to_path_buf()
+}
+
 /// launchd 에이전트 plist 본문이다. 경로는 모두 절대 경로여야 한다.
 pub fn plist_xml(exe: &Path, path_env: &str, log: &Path) -> String {
-    let exe = xml_escape(&exe.to_string_lossy());
+    let exe = xml_escape(&launch_path(exe).to_string_lossy());
     let log = xml_escape(&log.to_string_lossy());
     let path_env = xml_escape(path_env);
     let calendar = calendar_xml();
@@ -360,6 +374,53 @@ pub fn uninstall_with_lang(lang: Lang) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_path_homebrew_cellar() {
+        for prefix in ["/opt/homebrew", "/usr/local"] {
+            let prefix = Path::new(prefix);
+            let real = prefix.join("Cellar/tokenfire/1.2.0/bin/tokenfire");
+            assert_eq!(
+                launch_path(&real),
+                prefix.join("opt/tokenfire/bin/tokenfire")
+            );
+        }
+    }
+
+    #[test]
+    fn launch_path_other() {
+        for path in [
+            "/Users/example/.cargo/bin/tokenfire",
+            "/opt/homebrew/opt/tokenfire/bin/tokenfire",
+            "/opt/homebrew/Cellar/other/1.2.0/bin/tokenfire",
+            "/opt/homebrew/Cellar/tokenfire/1.2.0/libexec/bin/tokenfire",
+            "Cellar/tokenfire/1.2.0/bin/tokenfire",
+        ] {
+            let path = Path::new(path);
+            assert_eq!(launch_path(path), path);
+        }
+    }
+
+    #[test]
+    fn plist_stays_current_across_cellar_upgrades() {
+        let log = Path::new("/Users/example/.tokenfire/logs/sync.log");
+        let plist = |exe| plist_xml(Path::new(exe), "/opt/homebrew/bin:/usr/bin:/bin", log);
+        let installed = plist("/opt/homebrew/Cellar/tokenfire/1.2.0/bin/tokenfire");
+        let upgraded = plist("/opt/homebrew/Cellar/tokenfire/1.2.1_1/bin/tokenfire");
+        assert!(upgraded.contains("<string>/opt/homebrew/opt/tokenfire/bin/tokenfire</string>"));
+        assert_eq!(
+            decide(Some(&installed), &upgraded, true),
+            InstallOutcome::AlreadyCurrent
+        );
+        let legacy = installed.replace(
+            "/opt/homebrew/opt/tokenfire/bin/tokenfire",
+            "/opt/homebrew/Cellar/tokenfire/1.1.0/bin/tokenfire",
+        );
+        assert_eq!(
+            decide(Some(&legacy), &upgraded, true),
+            InstallOutcome::Updated
+        );
+    }
 
     #[test]
     fn install_outcome_from_contents() {
