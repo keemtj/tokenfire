@@ -5,6 +5,11 @@
   </picture>
 </p>
 
+<p align="center">
+  <img alt="TOKENFIRE" src="assets/readme/logo-light.svg#gh-light-mode-only" width="420">
+  <img alt="TOKENFIRE" src="assets/readme/logo-dark.svg#gh-dark-mode-only" width="420">
+</p>
+
 <h1 align="center">tokenfire</h1>
 
 <p align="center">

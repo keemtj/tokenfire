@@ -2,6 +2,8 @@
   <title id="logo-title">TOKENFIRE</title>
   <rect x="67" y="0" width="1" height="1" fill="#542D28"/>
   <rect x="68" y="0" width="1" height="1" fill="#542D28"/>
+  <rect x="1" y="1" width="1" height="1" fill="#542D28"/>
+  <rect x="2" y="1" width="1" height="1" fill="#542D28"/>
   <rect x="3" y="1" width="1" height="1" fill="#542D28"/>
   <rect x="4" y="1" width="1" height="1" fill="#542D28"/>
   <rect x="5" y="1" width="1" height="1" fill="#542D28"/>
@@ -47,6 +49,9 @@
   <rect x="67" y="1" width="1" height="1" fill="#F87636"/>
   <rect x="68" y="1" width="1" height="1" fill="#EE4836"/>
   <rect x="69" y="1" width="1" height="1" fill="#542D28"/>
+  <rect x="0" y="2" width="1" height="1" fill="#542D28"/>
+  <rect x="1" y="2" width="1" height="1" fill="#FFE9AD"/>
+  <rect x="2" y="2" width="1" height="1" fill="#FFE9AD"/>
   <rect x="3" y="2" width="1" height="1" fill="#FFE9AD"/>
   <rect x="4" y="2" width="1" height="1" fill="#FFE9AD"/>
   <rect x="5" y="2" width="1" height="1" fill="#FFE9AD"/>
@@ -101,6 +106,9 @@
   <rect x="67" y="2" width="1" height="1" fill="#FFAA36"/>
   <rect x="68" y="2" width="1" height="1" fill="#88452F"/>
   <rect x="69" y="2" width="1" height="1" fill="#88452F"/>
+  <rect x="0" y="3" width="1" height="1" fill="#542D28"/>
+  <rect x="1" y="3" width="1" height="1" fill="#FFE9AD"/>
+  <rect x="2" y="3" width="1" height="1" fill="#FFE9AD"/>
   <rect x="3" y="3" width="1" height="1" fill="#FFE9AD"/>
   <rect x="4" y="3" width="1" height="1" fill="#FFE9AD"/>
   <rect x="5" y="3" width="1" height="1" fill="#FFE9AD"/>
@@ -156,7 +164,8 @@
   <rect x="66" y="3" width="1" height="1" fill="#FFDA76"/>
   <rect x="67" y="3" width="1" height="1" fill="#88452F"/>
   <rect x="68" y="3" width="1" height="1" fill="#88452F"/>
-  <rect x="2" y="4" width="1" height="1" fill="#542D28"/>
+  <rect x="1" y="4" width="1" height="1" fill="#542D28"/>
+  <rect x="2" y="4" width="1" height="1" fill="#88452F"/>
   <rect x="3" y="4" width="1" height="1" fill="#FFDA80"/>
   <rect x="4" y="4" width="1" height="1" fill="#FFDA80"/>
   <rect x="5" y="4" width="1" height="1" fill="#88452F"/>
