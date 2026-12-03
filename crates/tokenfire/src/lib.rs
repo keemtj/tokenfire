@@ -3,6 +3,7 @@
 pub mod config;
 pub mod gist;
 pub mod paths;
+pub mod retry;
 pub mod schedule;
 pub mod snippet;
 pub mod sync;

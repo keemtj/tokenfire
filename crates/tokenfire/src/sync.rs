@@ -5,6 +5,7 @@ use std::fmt;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::PathBuf;
+use std::thread;
 
 use chrono::{DateTime, Days, Local, NaiveDate, Timelike, Utc};
 use tokenfire_core::cache::MessageCache;
@@ -25,6 +26,7 @@ use crate::gist::{
     SECRET_DESCRIPTION,
 };
 use crate::paths::Paths;
+use crate::retry::{with_retry, RETRY_DELAYS};
 use crate::schedule::{refresh_if_installed, InstallOutcome};
 use crate::snippet::{alt_text, pair_snippet};
 use crate::ui::Ui;
@@ -432,11 +434,24 @@ struct GistSession {
 }
 
 impl GistSession {
-    fn connect() -> Result<Self, GistError> {
+    fn connect(opts: &SyncOptions, ui: &Ui) -> Result<Self, GistError> {
         let client = GistClient::new(token_from_gh()?);
-        let login = client.login();
+        let login = retry_gist(opts, ui, || client.login());
         Ok(Self { client, login })
     }
+}
+
+fn retry_gist<T>(
+    opts: &SyncOptions,
+    ui: &Ui,
+    op: impl FnMut() -> Result<T, GistError>,
+) -> Result<T, GistError> {
+    let delays: &[_] = if opts.non_interactive {
+        &RETRY_DELAYS
+    } else {
+        &[]
+    };
+    with_retry(delays, thread::sleep, |message| ui.line(&message), op)
 }
 
 fn gist_error(error: GistError) -> SyncError {
@@ -454,7 +469,7 @@ fn run_sync_inner(
     let mut gist = None;
     let previous_login = cfg.github_login.clone();
     resolve_login(&mut cfg, || {
-        let session = gist.insert(GistSession::connect()).as_ref().ok()?;
+        let session = gist.insert(GistSession::connect(opts, ui)).as_ref().ok()?;
         session.login.as_ref().ok().cloned()
     });
     let show_dynamic_notice = !opts.non_interactive
@@ -492,7 +507,7 @@ fn run_sync_inner(
     }
     if !opts.dry_run {
         let upload_result = gist
-            .unwrap_or_else(GistSession::connect)
+            .unwrap_or_else(|| GistSession::connect(opts, ui))
             .map_err(gist_error)
             .and_then(|gist| upload(&lock, paths, &mut cfg, opts, &outputs, ui, gist));
         if !opts.non_interactive {
@@ -554,7 +569,7 @@ fn upload(
     let mut consent_shown = false;
     let mut needs_create = cfg.public_gist_id.is_none();
     if let Some(id) = cfg.public_gist_id.clone() {
-        match client.update(&id, &r.public_files) {
+        match retry_gist(opts, ui, || client.update(&id, &r.public_files)) {
             Ok(()) => {}
             Err(GistError::NotFound) => {
                 cfg.public_gist_id = None;
@@ -578,9 +593,10 @@ fn upload(
                     return Ok(());
                 }
                 consent_shown = true;
-                let id = client
-                    .create(true, PUBLIC_DESCRIPTION, &r.public_files)
-                    .map_err(gist_error)?;
+                let id = retry_gist(opts, ui, || {
+                    client.create(true, PUBLIC_DESCRIPTION, &r.public_files)
+                })
+                .map_err(gist_error)?;
                 cfg.public_gist_id = Some(id);
                 cfg.save(paths)?;
                 created_public = true;
@@ -592,7 +608,7 @@ fn upload(
     // 첫 동의 문구에서 설명하고, 그 뒤에 다시 만들 때는 한 줄로 알린다.
     let mut needs_secret = cfg.secret_gist_id.is_none();
     if let Some(id) = cfg.secret_gist_id.clone() {
-        match client.update(&id, &secret_files) {
+        match retry_gist(opts, ui, || client.update(&id, &secret_files)) {
             Ok(()) => {}
             Err(GistError::NotFound) => {
                 cfg.secret_gist_id = None;
@@ -609,9 +625,10 @@ fn upload(
                 if !consent_shown {
                     ui.line("secret gist를 새로 만듭니다. 날짜별·모델별 토큰 수가 올라가며, 목록에는 보이지 않지만 주소를 아는 사람은 읽을 수 있습니다.");
                 }
-                let id = client
-                    .create(false, SECRET_DESCRIPTION, &secret_files)
-                    .map_err(gist_error)?;
+                let id = retry_gist(opts, ui, || {
+                    client.create(false, SECRET_DESCRIPTION, &secret_files)
+                })
+                .map_err(gist_error)?;
                 cfg.secret_gist_id = Some(id);
                 cfg.save(paths)?;
             }
