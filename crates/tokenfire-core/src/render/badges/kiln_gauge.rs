@@ -3,8 +3,8 @@ use std::fmt::Write;
 use super::scene_card::{daily_bins, landscape, Landscape, PortraitShape, SHOULDERS};
 use super::svg::{lettering, path, rect, text_width, Element};
 use super::{
-    coal_strip, colors, format_commas, latest_bins, level_label, BadgeData, Mascot, Mode, Theme,
-    LEVEL_THRESHOLDS, MAX_LEVEL,
+    coal_strip, colors, format_commas, latest_bins, level_label, BadgeData, Look, Mascot, Mode,
+    Theme, LEVEL_THRESHOLDS, MAX_LEVEL,
 };
 
 struct KilnColors {
@@ -79,13 +79,13 @@ fn tick_label(value: u64) -> String {
 pub(super) fn kiln_gauge(
     defs: &mut Element,
     card: &mut Element,
-    mode: Mode,
+    look: Look,
     data: &BadgeData,
     mascot: &Mascot,
     level: u8,
 ) {
-    let colors = colors(mode);
-    let kiln = kiln_colors(mode);
+    let colors = colors(look.mode);
+    let kiln = kiln_colors(look.mode);
     let (w, h) = Theme::KilnGauge.size();
     rect(card, 0, 0, w, h, kiln.body, 0);
     for x in [7, 437] {
@@ -103,7 +103,7 @@ pub(super) fn kiln_gauge(
     landscape(
         defs,
         port,
-        mode,
+        look,
         data,
         mascot,
         level,

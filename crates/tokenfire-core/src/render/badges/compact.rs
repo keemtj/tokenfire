@@ -1,24 +1,24 @@
 use super::scene_card::{daily_bins, landscape, total_label, Landscape, PortraitShape};
 use super::svg::{lettering, rect, text_width, Element};
 use super::{
-    coal_strip, colors, latest_bins, level_label, paper_coal, BadgeData, Mascot, Mode, Theme,
+    coal_strip, colors, latest_bins, level_label, paper_coal, BadgeData, Look, Mascot, Theme,
 };
 
 pub(super) fn compact(
     defs: &mut Element,
     card: &mut Element,
-    mode: Mode,
+    look: Look,
     data: &BadgeData,
     mascot: &Mascot,
     level: u8,
 ) {
-    let colors = colors(mode);
+    let colors = colors(look.mode);
     let (w, h) = Theme::Compact.size();
     rect(card, 0, 0, w, h, colors.paper, 0);
     landscape(
         defs,
         card,
-        mode,
+        look,
         data,
         mascot,
         level,
@@ -46,6 +46,6 @@ pub(super) fn compact(
         &latest_bins(&daily_bins(&data.daily), 7),
         (285, 49),
         (6, 4),
-        paper_coal(mode, &colors),
+        paper_coal(look.mode, &colors),
     );
 }

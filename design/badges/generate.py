@@ -43,10 +43,7 @@ KILNS = {
     "dark": ("#1d3637", "#a8bbaa", "#627f76", "#111f25", "#ffe3ad", "#f8a86a"),
     "light": ("#e7d9ad", "#495b51", "#9b9879", "#3c4643", "#353a36", "#8e4133"),
 }
-DAY = dict(zip("012345ABCSpgmwh", (
-    "#92b6bd", "#9fc2c3", "#b8d0c5", "#d6dbc3", "#eedfba", "#f5dfae",
-    "#c9d8c8", "#dce6d6", "#fff0c9", "#f8e8c9", "#7d887f",
-    "#555f59", "#a8ac99", "#a57864", "#db9b72")))
+SKY_MODES = {"dawn": "light", "day": "light", "dusk": "dark", "night": "dark"}
 PARTICLES = ((10, 15, "spark", "-1.1s"), (17, 9, "ember", "0s"),
              (22, 16, "spark", "-2.1s"), (7, 18, "ember", "-0.5s"),
              (19, 7, "spark", "-1.8s"), (25, 19, "ember", "-1.3s"),
@@ -295,30 +292,35 @@ def draw_mascot(parent, mascot, mode, level, x, y, scale, viewport, shape):
     return x + 16 * scale, y + top * scale
 
 
-def daylight(parent, sun_x, sun_y):
-    sun = group(parent, sun_x, sun_y)
-    raster(sun, ["..sss..", ".sssss.", "sssssss", "sssssss", "sssssss", ".sssss.", "..sss.."],
-           {"s": "#fff3cb"})
+def sun(parent, x, y, palette):
+    raster(group(parent, x, y), [
+        "....SSS....", "..SSCCCSS..", ".SCCCCCCCS.", ".SCCCCCCCS.",
+        "SCCCCCCCCCS", "SCCCCCCCCCS", "SCCCCCCCCCS",
+        ".SCCCCCCCS.", ".SCCCCCCCS.", "..SSCCCSS..", "....SSS....",
+    ], {"S": palette["S"], "C": palette["C"]})
+
+
+def clouds(parent, palette):
     for x, y in ((5, 18), (72, 28), (42, 7)):
         drift = node(group(parent, x, y), "g")
         animate(drift, "transform", "0 0;1 0;2 0;3 0;2 0;1 0",
                 "0;0.18;0.36;0.54;0.72;0.9", "16s", transform=True)
         raster(drift, ["....aaa......", "..aaaaaaa....", "aaaaaaaaaaaaa", "..bbbbbbbbb.."],
-               {"a": "#f6efdb", "b": "#d5dac7"})
+               {"a": palette["B"], "b": palette["A"]})
 
 
-def gain_popup(parent, value, x, y, scale, day):
+def gain_popup(parent, value, x, y, scale, bright_sky):
     if value <= 0:
         return
     label = "+" + short_tokens(value)
     popup = node(group(parent, x, y, scale), "g", opacity="0")
     animate(popup, "opacity", "0;0.55;1;0.55;0", "0;0.42;0.45;0.60;0.64", "8s")
     animate(popup, "transform", "0 0;0 -1;0 -2;0 -3", "0;0.45;0.55;0.60", "8s", transform=True)
-    rect(popup, -3, -2, text_width(label) + 6, 11, "#fff0cd" if day else "#292339", 2)
-    lettering(popup, 0, 0, label, "#5c413c" if day else "#ffd794")
+    rect(popup, -3, -2, text_width(label) + 6, 11, "#fff0cd" if bright_sky else "#292339", 2)
+    lettering(popup, 0, 0, label, "#5c413c" if bright_sky else "#ffd794")
 
 
-def landscape(defs, parent, mode, data, mascot, x, y, w, h, scale, crop=(0, 0),
+def landscape(defs, parent, mode, sky, data, mascot, x, y, w, h, scale, crop=(0, 0),
               actor=None, full=False, shape="rectangle"):
     """A viewport onto the native sprite grid. Actor coordinates are source cells."""
     viewport = group(parent, x, y)
@@ -326,10 +328,7 @@ def landscape(defs, parent, mode, data, mascot, x, y, w, h, scale, crop=(0, 0),
     rect(clip, 0, 0, w, h, "white")
     window = node(viewport, "g", **{"clip-path": "url(#landscape)"})
     world = group(window, -crop[0] * scale, -crop[1] * scale, scale)
-    palette = SCENE["palettes"]["night" if mode == "dark" else "dusk"]
-    day = mode == "light" and not full
-    if day:
-        palette = {**palette, **DAY}
+    palette = SCENE["palettes"][sky]
     layers = SCENE["layers"]
     # All rows of this particular sky share a four-cell horizontal period.
     period = 4 if all(r[4:] == r[:-4] for r in layers["sky"]) else SCENE["width"]
@@ -337,25 +336,31 @@ def landscape(defs, parent, mode, data, mascot, x, y, w, h, scale, crop=(0, 0),
                    patternUnits="userSpaceOnUse")
     raster(pattern, [r[:period] for r in layers["sky"]], palette)
     rect(world, 0, 0, SCENE["width"], SCENE["height"], "url(#sky)")
-    if day:
-        daylight(world, crop[0] + w // scale - 19, crop[1] + 8)
-    else:
+    right = crop[0] + w // scale
+    if sky == "day":
+        sun(world, right - 23, crop[1] + (4 if full else 8), palette)
+        clouds(world, palette)
+    elif sky == "dawn":
+        sun(world, 58 if full else right - 13, crop[1] + 34, palette)
+    if sky in ("dawn", "dusk"):
+        for px, py in ((6, 47), (76, 54), (179, 57)):
+            haze = node(group(world, px, py), "g", opacity="0.42")
+            raster(haze, [".........SSSSSSSS........", "....SSSSSSSSSSSSSSSSS....",
+                          "SSSSSSSSSSSSSSSSSSSSSSSSS"], {"S": palette["S"]})
+    if sky == "night":
         raster(world, layers["decor"], {"M": palette["M"]})
-        if full and mode == "light":
-            # Last light above the far ridge, two banks of low valley mist.
-            for px, py in ((72, 52), (6, 46)):
-                haze = node(group(world, px, py), "g", opacity="0.38")
-                raster(haze, [".......aaaaa......", "...aaaaaaaaaaaa...", "aaaaaaaaaaaaaaaaaa"],
-                       {"a": "#906c83"})
     for ink, phase in zip("ABC", ("0s", "-1.6s", "-3.2s")):
+        if sky != "night" and not (sky == "dusk" and ink in "BC"):
+            continue
         stars = node(world, "g")
         animate(stars, "opacity", "1;0.42;0.72;1", "0;0.25;0.55;0.8", "4.8s", phase)
         raster(stars, layers["decor"], {ink: palette[ink]})
-    meteor = node(world, "g", opacity="0")
-    animate(meteor, "opacity", "0;0.5;1;0.5;0", "0;0.86;0.87;0.88;0.90", "12s")
-    animate(meteor, "transform", "0 0;0 0;-2 1;-5 2;-8 4",
-            "0;0.86;0.87;0.88;0.90", "12s", transform=True)
-    raster(meteor, layers["decor"], {"S": palette["C"]})
+    if sky == "night":
+        meteor = node(world, "g", opacity="0")
+        animate(meteor, "opacity", "0;0.5;1;0.5;0", "0;0.86;0.87;0.88;0.90", "12s")
+        animate(meteor, "transform", "0 0;0 0;-2 1;-5 2;-8 4",
+                "0;0.86;0.87;0.88;0.90", "12s", transform=True)
+        raster(meteor, layers["decor"], {"S": palette["C"]})
     raster(world, layers["fg"], palette)
     anchor = SCENE["anchors"]["flame"]
     fx, fy, fs = actor or (anchor["x"], anchor["y"], 1)
@@ -365,7 +370,8 @@ def landscape(defs, parent, mode, data, mascot, x, y, w, h, scale, crop=(0, 0),
         gain_scale = 2 if full else 1
         gain_width = text_width("+" + short_tokens(data["daily"][-1]), gain_scale)
         gain_x = max(4, min(center - gain_width // 2, w - gain_width - 4))
-        gain_popup(window, data["daily"][-1], gain_x, max(9, top - 12), gain_scale, day)
+        gain_popup(window, data["daily"][-1], gain_x, max(9, top - 12), gain_scale,
+                   sky in ("dawn", "day"))
 
 
 def daily_bins(values):
@@ -466,32 +472,34 @@ def level_mark(parent, x, y, level, bg, fg):
     lettering(parent, x + (59 - text_width(label)) // 2, y + 4, label, fg)
 
 
-def scene_card(defs, card, mode, data, mascot):
+def scene_card(defs, card, mode, sky, data, mascot):
     p = THEMES[mode]
+    ink, label, accent = ((p["ink"], p["sub"], p["accent"]) if mode == "light"
+                          else (p["chalk"], p["key"], p["coal"][4]))
     level = data["level"]
-    landscape(defs, card, mode, data, mascot, 0, 0, 846, 225, SCENE["scale"], full=True)
-    lettering(card, 22, 20, mascot.name, p["coal"][4])
-    lettering(card, 21, 34, mascot.stage(level)["name"], p["chalk"], 2)
+    landscape(defs, card, mode, sky, data, mascot, 0, 0, 846, 225, SCENE["scale"], full=True)
+    lettering(card, 22, 20, mascot.name, accent)
+    lettering(card, 21, 34, mascot.stage(level)["name"], ink, 2)
     # A ten-notch enamel plate sits below the logs.
     rect(card, 18, 204, 128, 16, p["tray"], 3)
     level_mark(card, 18, 204, level, p["coal"][4], "#382a38")
     for j in range(MAX_LEVEL):
         rect(card, 82 + 6 * j, 210, 4, 4, p["coal"][4 if j < level else 0])
-    lettering(card, 245, 23, "TOKENS BURNED", p["key"], 2)
-    total_label(card, 243, 45, data["total"], p["chalk"], 456, 4)
+    lettering(card, 245, 23, "TOKENS BURNED", label, 2)
+    total_label(card, 243, 45, data["total"], ink, 456, 4)
     rect(card, 711, 25, 2, 48, p["coal"][0])
-    lettering(card, 720, 25, "STREAK", p["key"])
-    lettering(card, 719, 52, f'{data["streak"]:,} DAYS', p["coal"][4], 2)
+    lettering(card, 720, 25, "STREAK", label)
+    lettering(card, 719, 52, f'{data["streak"]:,} DAYS', accent, 2)
     rect(card, 218, 91, 604, 122, p["coal"][0], 6)
     rect(card, 219, 92, 602, 120, p["tray"], 5)
     calendar(card, data, 270, 120, 10, 8, p["coal"], p["key"], p["chalk"])
 
 
-def compact(defs, card, mode, data, mascot):
+def compact(defs, card, mode, sky, data, mascot):
     p = THEMES[mode]
     level = data["level"]
     rect(card, 0, 0, 336, 64, p["paper"])
-    landscape(defs, card, mode, data, mascot, 0, 0, 66, 64, 1, (0, 8),
+    landscape(defs, card, mode, sky, data, mascot, 0, 0, 66, 64, 1, (0, 8),
               actor=(2, 8, 2), shape="compact")
     rect(card, 66, 0, 2, 64, p["rule"])
     identity = f"{mascot.name} · {level_label(level)}"
@@ -527,7 +535,7 @@ def tick_label(value):
     return f"{value:,}"
 
 
-def kiln_gauge(defs, card, mode, data, mascot):
+def kiln_gauge(defs, card, mode, sky, data, mascot):
     p = THEMES[mode]
     body, metal, edge, shadow, ink, copper = KILNS[mode]
     level, total = data["level"], data["total"]
@@ -543,7 +551,7 @@ def kiln_gauge(defs, card, mode, data, mascot):
     clip = node(defs, "clipPath", id="port")
     path(clip, opening, "white")
     port = node(card, "g", **{"clip-path": "url(#port)"})
-    landscape(defs, port, mode, data, mascot, 24, 19, 92, 75, 1, actor=(13, 8, 2), shape="arch")
+    landscape(defs, port, mode, sky, data, mascot, 24, 19, 92, 75, 1, actor=(13, 8, 2), shape="arch")
     # Fourteen air inlets double as a fortnight's burn record.
     rect(card, 21, 96, 98, 14, shadow, 2)
     coals(defs, card, "intake", last_days(data, 14), 24, 100, 1, 7, 5,
@@ -590,7 +598,7 @@ def kiln_gauge(defs, card, mode, data, mascot):
     lettering(card, 150, 122, f'{total:,} BURNED', ink)
 
 
-def achievement_card(defs, card, mode, data, mascot):
+def achievement_card(defs, card, mode, sky, data, mascot):
     if mode == "light":
         paper, bar, ink, muted, foil = "#f8e6d1", "#603f48", "#4a303e", "#76505a", "#ad604b"
     else:
@@ -613,7 +621,7 @@ def achievement_card(defs, card, mode, data, mascot):
     for py in range(43, 131, 8):
         rect(card, 17, py, 3, 3, paper)
         rect(card, 127, py, 3, 3, paper)
-    landscape(defs, card, mode, data, mascot, 23, 44, 101, 71, 1, (0, 4), actor=(15, 8, 2))
+    landscape(defs, card, mode, sky, data, mascot, 23, 44, 101, 71, 1, (0, 4), actor=(15, 8, 2))
     signature = f'{mascot.name} {level_label(data["level"])}'
     lettering(card, 73 - text_width(signature) // 2, 121, signature, "#302433")
 
@@ -645,10 +653,12 @@ DRAW = {"scene-card": scene_card,
         "compact": compact, "kiln-gauge": kiln_gauge, "achievement-card": achievement_card}
 
 
-def badge(theme, mode, data, mascot=None):
+def badge(theme, mode, data, mascot=None, sky=None):
     data = dict(data, level=level_for(data["total"]))
     if mascot is None:
         mascot = load_mascot()
+    if sky is None:
+        sky = "day" if mode == "light" else "night"
     w, h = SIZES[theme]
     root = ET.Element("svg", {"xmlns": NS, "width": str(w), "height": str(h),
                       "viewBox": f"0 0 {w} {h}", "shape-rendering": "crispEdges",
@@ -666,7 +676,7 @@ def badge(theme, mode, data, mascot=None):
     clip = node(defs, "clipPath", id="frame")
     rect(clip, 0, 0, w, h, "white", 10)
     card = node(root, "g", **{"clip-path": "url(#frame)"})
-    DRAW[theme](defs, card, mode, data, mascot)
+    DRAW[theme](defs, card, mode, sky, data, mascot)
     border = KILNS[mode][2] if theme == "kiln-gauge" else THEMES[mode]["rule"]
     rim = rect(card, 0, 0, w, h, "none", 10)
     rim.set("stroke", border)

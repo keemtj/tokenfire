@@ -4,7 +4,7 @@
 import json
 from pathlib import Path
 
-from generate import BURNIE, TOCHI, badge, load_mascot, sample_data
+from generate import BURNIE, SIZES, SKY_MODES, TOCHI, badge, load_mascot, sample_data
 
 
 def main():
@@ -21,15 +21,17 @@ def main():
         "short": dict(total=sum(short), streak=3, start="2025-11-30", daily=short),
     }
     mascots = [load_mascot(name) for name in (TOCHI, BURNIE)]
+    looks = [(mode, mode, None) for mode in ("light", "dark")]
+    looks += [(f"dynamic-{sky}", mode, sky) for sky, mode in SKY_MODES.items()]
     for case, data in cases.items():
         (output / f"scene-card-{case}.json").write_text(
             json.dumps(data, indent=2) + "\n", encoding="utf-8"
         )
         for mascot in mascots:
-            for mode in ("light", "dark"):
-                for theme in ("scene-card", "compact", "kiln-gauge", "achievement-card"):
-                    filename = f"{theme}-{case}-{mascot.name.lower()}-{mode}.svg"
-                    (output / filename).write_bytes(badge(theme, mode, data, mascot))
+            for suffix, mode, sky in looks:
+                for theme in SIZES:
+                    filename = f"{theme}-{case}-{mascot.name.lower()}-{suffix}.svg"
+                    (output / filename).write_bytes(badge(theme, mode, data, mascot, sky=sky))
 
 
 if __name__ == "__main__":

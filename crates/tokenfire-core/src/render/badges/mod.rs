@@ -10,7 +10,7 @@ use chrono::NaiveDate;
 
 use crate::level::{level_for, LEVEL_THRESHOLDS};
 
-use super::{format_commas, mascot::Mascot, Mode};
+use super::{format_commas, mascot::Mascot, Look, Mode};
 use svg::{box_path, path, rect, reveal, Element};
 
 const MAX_LEVEL: u8 = (LEVEL_THRESHOLDS.len() - 1) as u8;
@@ -157,10 +157,10 @@ fn latest_bins(bins: &[usize], count: usize) -> Vec<usize> {
     padded
 }
 
-type DrawBadge = fn(&mut Element, &mut Element, Mode, &BadgeData, &Mascot, u8);
+type DrawBadge = fn(&mut Element, &mut Element, Look, &BadgeData, &Mascot, u8);
 
 /// 배지 테마를 SVG 문서로 그린다.
-pub fn render_badge(theme: Theme, mode: Mode, data: &BadgeData, mascot: &Mascot) -> String {
+pub fn render_badge(theme: Theme, look: Look, data: &BadgeData, mascot: &Mascot) -> String {
     let (draw, description): (DrawBadge, _) = match theme {
         Theme::SceneCard => (
             scene_card::scene_card,
@@ -178,13 +178,13 @@ pub fn render_badge(theme: Theme, mode: Mode, data: &BadgeData, mascot: &Mascot)
     };
     let (w, h) = theme.size();
     let level = level_for(data.total);
-    let mode_name = match mode {
+    let mode_name = match look.mode {
         Mode::Light => "light",
         Mode::Dark => "dark",
     };
     let border = match theme {
-        Theme::KilnGauge => kiln_gauge::rim_color(mode),
-        _ => colors(mode).rule,
+        Theme::KilnGauge => kiln_gauge::rim_color(look.mode),
+        _ => colors(look.mode).rule,
     };
     let mut root = Element::new(
         "svg",
@@ -215,7 +215,7 @@ pub fn render_badge(theme: Theme, mode: Mode, data: &BadgeData, mascot: &Mascot)
     let clip = defs.node("clipPath", [("id", "frame")]);
     rect(clip, 0, 0, w, h, "white", 10);
     let mut card = Element::new("g", [("clip-path", "url(#frame)")]);
-    draw(&mut defs, &mut card, mode, data, mascot, level);
+    draw(&mut defs, &mut card, look, data, mascot, level);
     let rim = rect(&mut card, 0, 0, w, h, "none", 10);
     rim.add_attr("stroke", border);
     rim.add_attr("stroke-width", "2");

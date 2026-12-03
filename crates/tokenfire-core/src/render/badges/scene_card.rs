@@ -7,7 +7,7 @@ use serde::Deserialize;
 use super::super::{
     format_commas, format_short,
     mascot::{Mascot, Stage},
-    Mode,
+    Look, Mode, Sky,
 };
 use super::svg::{animate, group, lettering, raster, rect, text_width, Element};
 use super::{colors, level_label, BadgeColors, BadgeData, MAX_LEVEL};
@@ -15,25 +15,14 @@ use super::{colors, level_label, BadgeColors, BadgeData, MAX_LEVEL};
 pub(super) const MONTHS: [&str; 12] = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
-const DAY: [&str; 15] = [
-    "#92b6bd", "#9fc2c3", "#b8d0c5", "#d6dbc3", "#eedfba", "#f5dfae", "#c9d8c8", "#dce6d6",
-    "#fff0c9", "#f8e8c9", "#7d887f", "#555f59", "#a8ac99", "#a57864", "#db9b72",
-];
-
 #[derive(Deserialize)]
 struct Scene {
     scale: i32,
     width: i32,
     height: i32,
-    palettes: ScenePalettes,
+    palettes: HashMap<String, HashMap<char, String>>,
     layers: Layers,
     anchors: Anchors,
-}
-
-#[derive(Deserialize)]
-struct ScenePalettes {
-    night: HashMap<char, String>,
-    dusk: HashMap<char, String>,
 }
 
 #[derive(Deserialize)]
@@ -293,14 +282,27 @@ pub(super) fn draw_mascot(
     (x + f64::from(16 * scale), y + f64::from(top * scale))
 }
 
-fn daylight(parent: &mut Element, sun_x: i32, sun_y: i32) {
+fn sun(parent: &mut Element, x: i32, y: i32, palette: &HashMap<char, &str>) {
     raster(
-        group(parent, sun_x, sun_y, 1),
+        group(parent, x, y, 1),
         [
-            "..sss..", ".sssss.", "sssssss", "sssssss", "sssssss", ".sssss.", "..sss..",
+            "....SSS....",
+            "..SSCCCSS..",
+            ".SCCCCCCCS.",
+            ".SCCCCCCCS.",
+            "SCCCCCCCCCS",
+            "SCCCCCCCCCS",
+            "SCCCCCCCCCS",
+            ".SCCCCCCCS.",
+            ".SCCCCCCCS.",
+            "..SSCCCSS..",
+            "....SSS....",
         ],
-        &HashMap::from([('s', "#fff3cb")]),
+        &HashMap::from([('S', palette[&'S']), ('C', palette[&'C'])]),
     );
+}
+
+fn clouds(parent: &mut Element, palette: &HashMap<char, &str>) {
     for (x, y) in [(5, 18), (72, 28), (42, 7)] {
         let drift = group(parent, x, y, 1).node("g", []);
         animate(
@@ -319,12 +321,12 @@ fn daylight(parent: &mut Element, sun_x: i32, sun_y: i32) {
                 "aaaaaaaaaaaaa",
                 "..bbbbbbbbb..",
             ],
-            &HashMap::from([('a', "#f6efdb"), ('b', "#d5dac7")]),
+            &HashMap::from([('a', palette[&'B']), ('b', palette[&'A'])]),
         );
     }
 }
 
-fn gain_popup(parent: &mut Element, label: &str, x: f64, y: f64, scale: i32, day: bool) {
+fn gain_popup(parent: &mut Element, label: &str, x: f64, y: f64, scale: i32, bright_sky: bool) {
     let popup = group(parent, x, y, scale).node("g", [("opacity", "0")]);
     animate(
         popup,
@@ -342,7 +344,7 @@ fn gain_popup(parent: &mut Element, label: &str, x: f64, y: f64, scale: i32, day
         "8s",
         "0s",
     );
-    let (fill, ink) = if day {
+    let (fill, ink) = if bright_sky {
         ("#fff0cd", "#5c413c")
     } else {
         ("#292339", "#ffd794")
@@ -364,7 +366,7 @@ pub(super) struct Landscape {
 pub(super) fn landscape(
     defs: &mut Element,
     parent: &mut Element,
-    mode: Mode,
+    look: Look,
     data: &BadgeData,
     mascot: &Mascot,
     level: u8,
@@ -380,18 +382,10 @@ pub(super) fn landscape(
     rect(clip, 0, 0, w, h, "white", 0);
     let window = viewport.node("g", [("clip-path", "url(#landscape)")]);
     let world = group(window, -crop_x * scale, -crop_y * scale, scale);
-    let base = match mode {
-        Mode::Light => &scene.palettes.dusk,
-        Mode::Dark => &scene.palettes.night,
-    };
-    let mut palette: HashMap<_, _> = base
+    let palette: HashMap<_, _> = scene.palettes[look.sky.name()]
         .iter()
         .map(|(&ink, color)| (ink, color.as_str()))
         .collect();
-    let day = matches!(mode, Mode::Light) && !view.full;
-    if day {
-        palette.extend("012345ABCSpgmwh".chars().zip(DAY));
-    }
 
     let layers = &scene.layers;
     let period = if layers
@@ -418,26 +412,43 @@ pub(super) fn landscape(
         &palette,
     );
     rect(world, 0, 0, scene.width, scene.height, "url(#sky)", 0);
-    if day {
-        daylight(world, crop_x + w / scale - 19, crop_y + 8);
-    } else {
-        raster(world, &layers.decor, &HashMap::from([('M', palette[&'M'])]));
-        if view.full && matches!(mode, Mode::Light) {
-            for (px, py) in [(72, 52), (6, 46)] {
-                let haze = group(world, px, py, 1).node("g", [("opacity", "0.38")]);
-                raster(
-                    haze,
-                    [
-                        ".......aaaaa......",
-                        "...aaaaaaaaaaaa...",
-                        "aaaaaaaaaaaaaaaaaa",
-                    ],
-                    &HashMap::from([('a', "#906c83")]),
-                );
-            }
+    let right = crop_x + w / scale;
+    match look.sky {
+        Sky::Day => {
+            let sun_y = crop_y + if view.full { 4 } else { 8 };
+            sun(world, right - 23, sun_y, &palette);
+            clouds(world, &palette);
+        }
+        Sky::Dawn => sun(
+            world,
+            if view.full { 58 } else { right - 13 },
+            crop_y + 34,
+            &palette,
+        ),
+        Sky::Night => raster(world, &layers.decor, &HashMap::from([('M', palette[&'M'])])),
+        Sky::Dusk => {}
+    }
+    if matches!(look.sky, Sky::Dawn | Sky::Dusk) {
+        for (x, y) in [(6, 47), (76, 54), (179, 57)] {
+            let haze = group(world, x, y, 1).node("g", [("opacity", "0.42")]);
+            raster(
+                haze,
+                [
+                    ".........SSSSSSSS........",
+                    "....SSSSSSSSSSSSSSSSS....",
+                    "SSSSSSSSSSSSSSSSSSSSSSSSS",
+                ],
+                &HashMap::from([('S', palette[&'S'])]),
+            );
         }
     }
-    for (ink, phase) in "ABC".chars().zip(["0s", "-1.6s", "-3.2s"]) {
+    let stars = [('A', "0s"), ('B', "-1.6s"), ('C', "-3.2s")];
+    let visible_stars = match look.sky {
+        Sky::Night => &stars[..],
+        Sky::Dusk => &stars[1..],
+        Sky::Dawn | Sky::Day => &[],
+    };
+    for &(ink, phase) in visible_stars {
         let stars = world.node("g", []);
         animate(
             stars,
@@ -449,34 +460,44 @@ pub(super) fn landscape(
         );
         raster(stars, &layers.decor, &HashMap::from([(ink, palette[&ink])]));
     }
-    let meteor = world.node("g", [("opacity", "0")]);
-    animate(
-        meteor,
-        "opacity",
-        "0;0.5;1;0.5;0",
-        "0;0.86;0.87;0.88;0.90",
-        "12s",
-        "0s",
-    );
-    animate(
-        meteor,
-        "transform",
-        "0 0;0 0;-2 1;-5 2;-8 4",
-        "0;0.86;0.87;0.88;0.90",
-        "12s",
-        "0s",
-    );
-    raster(
-        meteor,
-        &layers.decor,
-        &HashMap::from([('S', palette[&'C'])]),
-    );
+    if look.sky == Sky::Night {
+        let meteor = world.node("g", [("opacity", "0")]);
+        animate(
+            meteor,
+            "opacity",
+            "0;0.5;1;0.5;0",
+            "0;0.86;0.87;0.88;0.90",
+            "12s",
+            "0s",
+        );
+        animate(
+            meteor,
+            "transform",
+            "0 0;0 0;-2 1;-5 2;-8 4",
+            "0;0.86;0.87;0.88;0.90",
+            "12s",
+            "0s",
+        );
+        raster(
+            meteor,
+            &layers.decor,
+            &HashMap::from([('S', palette[&'C'])]),
+        );
+    }
     raster(world, &layers.fg, &palette);
 
     let anchor = &scene.anchors.flame;
     let (fx, fy, fs) = view.actor.unwrap_or((anchor.x, anchor.y, 1));
     let placement = ((fx - crop_x) * scale, (fy - crop_y) * scale, fs * scale);
-    let (center, top) = draw_mascot(window, mascot, mode, level, placement, (w, h), view.shape);
+    let (center, top) = draw_mascot(
+        window,
+        mascot,
+        look.mode,
+        level,
+        placement,
+        (w, h),
+        view.shape,
+    );
     if let Some(&gain) = data.daily.last().filter(|&&value| value > 0) {
         let label = format!("+{}", format_short(gain));
         let gain_scale = if view.full { 2 } else { 1 };
@@ -490,7 +511,7 @@ pub(super) fn landscape(
             gain_x,
             (top - 12.0).max(9.0),
             gain_scale,
-            day,
+            matches!(look.sky, Sky::Dawn | Sky::Day),
         );
     }
 }
@@ -657,16 +678,20 @@ pub(super) fn level_mark(parent: &mut Element, x: i32, y: i32, level: u8, bg: &s
 pub(super) fn scene_card(
     defs: &mut Element,
     card: &mut Element,
-    mode: Mode,
+    look: Look,
     data: &BadgeData,
     mascot: &Mascot,
     level: u8,
 ) {
-    let p = colors(mode);
+    let p = colors(look.mode);
+    let (ink, label, accent) = match look.mode {
+        Mode::Light => (p.ink, p.sub, p.accent),
+        Mode::Dark => (p.chalk, p.key, p.coal[4]),
+    };
     landscape(
         defs,
         card,
-        mode,
+        look,
         data,
         mascot,
         level,
@@ -680,8 +705,8 @@ pub(super) fn scene_card(
             shape: PortraitShape::Rectangle,
         },
     );
-    lettering(card, 22, 20, mascot.name(), p.coal[4], 1);
-    lettering(card, 21, 34, &mascot.stage(level).name, p.chalk, 2);
+    lettering(card, 22, 20, mascot.name(), accent, 1);
+    lettering(card, 21, 34, &mascot.stage(level).name, ink, 2);
 
     // A ten-notch enamel plate sits below the logs.
     rect(card, 18, 204, 128, 16, p.tray, 3);
@@ -690,12 +715,12 @@ pub(super) fn scene_card(
         let fill = if notch < level { p.coal[4] } else { p.coal[0] };
         rect(card, 82 + 6 * i32::from(notch), 210, 4, 4, fill, 0);
     }
-    lettering(card, 245, 23, "TOKENS BURNED", p.key, 2);
-    total_label(card, (243, 45), data.total, p.chalk, 456, 4);
+    lettering(card, 245, 23, "TOKENS BURNED", label, 2);
+    total_label(card, (243, 45), data.total, ink, 456, 4);
     rect(card, 711, 25, 2, 48, p.coal[0], 0);
-    lettering(card, 720, 25, "STREAK", p.key, 1);
+    lettering(card, 720, 25, "STREAK", label, 1);
     let streak = format!("{} DAYS", format_commas(u64::from(data.streak)));
-    lettering(card, 719, 52, &streak, p.coal[4], 2);
+    lettering(card, 719, 52, &streak, accent, 2);
     rect(card, 218, 91, 604, 122, p.coal[0], 6);
     rect(card, 219, 92, 602, 120, p.tray, 5);
     calendar(card, data, (270, 120), 10, 8, &p);

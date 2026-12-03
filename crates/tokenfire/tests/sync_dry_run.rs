@@ -7,7 +7,7 @@ use tokenfire::paths::Paths;
 use tokenfire::sync::{collect_and_render, SyncError, SyncLock};
 use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
 use tokenfire_core::render::mascot::{Mascot, MascotKind};
-use tokenfire_core::render::Mode;
+use tokenfire_core::render::{Look, Mode};
 
 const CLAUDE_LOG: &str = r#"{"type":"assistant","timestamp":"2026-11-20T10:00:00Z","message":{"id":"msg_SECRET","model":"claude-opus-5-5","content":[{"type":"text","text":"SECRET_PROMPT"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}
 "#;
@@ -232,7 +232,7 @@ fn assert_themes(out: &std::path::Path, total: u64, daily: Vec<u64>, streak: u32
             let actual =
                 fs::read_to_string(out.join(&file)).unwrap_or_else(|e| panic!("{file}: {e}"));
             assert!(
-                actual == render_badge(theme, mode, &data, mascot),
+                actual == render_badge(theme, Look::plain(mode), &data, mascot),
                 "{file} differs"
             );
         }

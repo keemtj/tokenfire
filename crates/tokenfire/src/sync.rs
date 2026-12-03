@@ -245,7 +245,7 @@ fn run(
             _ => None,
         };
         for (mode, suffix) in [(Mode::Light, "light"), (Mode::Dark, "dark")] {
-            let svg = render_badge(theme, mode, &data, mascot);
+            let svg = render_badge(theme, tokenfire_core::render::Look::plain(mode), &data, mascot);
             if let Some(alias) = alias {
                 public_files.insert(format!("{alias}-{suffix}.svg"), svg.clone());
             }

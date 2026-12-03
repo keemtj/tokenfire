@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
 use tokenfire_core::render::mascot::{Mascot, MascotKind};
-use tokenfire_core::render::Mode;
+use tokenfire_core::render::{Look, Mode, Sky};
 
 #[derive(Deserialize)]
 struct Input {
@@ -32,10 +32,17 @@ fn assert_theme_matches_goldens(theme: Theme) {
         for kind in [MascotKind::Tochi, MascotKind::Burnie] {
             let mascot = Mascot::builtin(kind);
             let name = kind.name().to_ascii_lowercase();
-            for (name_mode, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
-                let filename = format!("{}-{case}-{name}-{name_mode}.svg", theme.slug());
+            let fixed = [
+                ("light".to_owned(), Look::plain(Mode::Light)),
+                ("dark".to_owned(), Look::plain(Mode::Dark)),
+            ];
+            let dynamic = [Sky::Dawn, Sky::Day, Sky::Dusk, Sky::Night]
+                .into_iter()
+                .map(|sky| (format!("dynamic-{}", sky.name()), Look::dynamic(sky)));
+            for (suffix, look) in fixed.into_iter().chain(dynamic) {
+                let filename = format!("{}-{case}-{name}-{suffix}.svg", theme.slug());
                 let expected = fs::read_to_string(golden.join(&filename)).unwrap();
-                let actual = render_badge(theme, mode, &data, mascot);
+                let actual = render_badge(theme, look, &data, mascot);
                 assert!(
                     actual.starts_with("<?xml version='1.0' encoding='utf-8'?>\n"),
                     "{filename}"
@@ -46,6 +53,39 @@ fn assert_theme_matches_goldens(theme: Theme) {
             }
         }
     }
+}
+
+#[test]
+fn sky_boundaries() {
+    use Sky::*;
+    let cases = [
+        (5, Night),
+        (6, Dawn),
+        (11, Dawn),
+        (12, Day),
+        (17, Day),
+        (18, Dusk),
+        (21, Dusk),
+        (22, Night),
+        (0, Night),
+    ];
+    for (hour, sky) in cases {
+        assert_eq!(Sky::at_hour(hour), sky, "{hour}시");
+    }
+}
+
+#[test]
+fn dynamic_mode_follows_sky() {
+    assert_eq!(Sky::Dawn.mode(), Mode::Light);
+    assert_eq!(Sky::Day.mode(), Mode::Light);
+    assert_eq!(Sky::Dusk.mode(), Mode::Dark);
+    assert_eq!(Sky::Night.mode(), Mode::Dark);
+}
+
+#[test]
+fn plain_looks_use_day_and_night() {
+    assert_eq!(Look::plain(Mode::Light).sky, Sky::Day);
+    assert_eq!(Look::plain(Mode::Dark).sky, Sky::Night);
 }
 
 #[test]

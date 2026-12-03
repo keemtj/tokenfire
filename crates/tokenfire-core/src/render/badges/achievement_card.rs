@@ -5,7 +5,8 @@ use super::scene_card::{
 };
 use super::svg::{lettering, path, rect, text_width, Element};
 use super::{
-    colors, format_commas, latest_bins, level_label, paper_coal, BadgeData, Mascot, Mode, Theme,
+    colors, format_commas, latest_bins, level_label, paper_coal, BadgeData, Look, Mascot, Mode,
+    Theme,
 };
 
 const MILESTONES: [u32; 10] = [1, 3, 7, 14, 21, 30, 60, 90, 180, 365];
@@ -13,11 +14,12 @@ const MILESTONES: [u32; 10] = [1, 3, 7, 14, 21, 30, 60, 90, 180, 365];
 pub(super) fn achievement_card(
     defs: &mut Element,
     card: &mut Element,
-    mode: Mode,
+    look: Look,
     data: &BadgeData,
     mascot: &Mascot,
     level: u8,
 ) {
+    let mode = look.mode;
     let (paper, bar, ink, muted, foil) = match mode {
         Mode::Light => ("#f8e6d1", "#603f48", "#4a303e", "#76505a", "#ad604b"),
         Mode::Dark => ("#251f32", "#3d3247", "#ffedda", "#c9afc7", "#ffb07c"),
@@ -45,7 +47,7 @@ pub(super) fn achievement_card(
     landscape(
         defs,
         card,
-        mode,
+        look,
         data,
         mascot,
         level,

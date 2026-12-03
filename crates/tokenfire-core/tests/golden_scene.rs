@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
 use tokenfire_core::render::mascot::{Mascot, MascotKind};
-use tokenfire_core::render::Mode;
+use tokenfire_core::render::{Look, Mode, Sky};
 
 #[derive(Deserialize)]
 struct Input {
@@ -33,10 +33,17 @@ fn scene_card_matches_all_goldens() {
         for kind in [MascotKind::Tochi, MascotKind::Burnie] {
             let mascot = Mascot::builtin(kind);
             let name = kind.name().to_ascii_lowercase();
-            for (name_mode, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
-                let filename = format!("scene-card-{case}-{name}-{name_mode}.svg");
+            let fixed = [
+                ("light".to_owned(), Look::plain(Mode::Light)),
+                ("dark".to_owned(), Look::plain(Mode::Dark)),
+            ];
+            let dynamic = [Sky::Dawn, Sky::Day, Sky::Dusk, Sky::Night]
+                .into_iter()
+                .map(|sky| (format!("dynamic-{}", sky.name()), Look::dynamic(sky)));
+            for (suffix, look) in fixed.into_iter().chain(dynamic) {
+                let filename = format!("scene-card-{case}-{name}-{suffix}.svg");
                 let expected = fs::read_to_string(golden.join(&filename)).unwrap();
-                let actual = render_badge(Theme::SceneCard, mode, &data, mascot);
+                let actual = render_badge(Theme::SceneCard, look, &data, mascot);
                 assert!(
                     actual.starts_with("<?xml version='1.0' encoding='utf-8'?>\n"),
                     "{filename}"
