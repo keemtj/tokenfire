@@ -82,7 +82,7 @@ def load_mascot(name=CHARACTER_NAME, sprite_file=None):
     return Mascot(name, forms, asset["palettes"], asset["particles"])
 
 
-PREVIEW_TOTALS = (85_677_191_711, 1_234_567_890_123, 999_999_999_999_999)
+PREVIEW_TOTALS = (34_567_890_123, 1_234_567_890_123, 999_999_999_999_999)
 
 
 def sample_data(total=PREVIEW_TOTALS[0]):
