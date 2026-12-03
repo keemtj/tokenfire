@@ -248,7 +248,7 @@ The level is based on your all-time total tokens: input, output and cache tokens
 | 9 | Sunburst | 1,000,000,000,000 |
 | 10 | Nova Bloom | 3,000,000,000,000 |
 
-The thresholds may be tuned before 1.0.
+The thresholds may be tuned in a future version.
 
 > Badge numbers are estimates from your local logs and may differ from what you are billed. See the [FAQ](#faq-and-troubleshooting).
 

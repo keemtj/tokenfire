@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.1.0 (2026-12-03)
+## 1.0.0 (2026-12-03)
 
 - First public version.
 - Collects token usage from Claude Code and Codex logs, deduplicated by message ID.
