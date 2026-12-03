@@ -25,6 +25,7 @@ use crate::gist::{
     SECRET_DESCRIPTION,
 };
 use crate::paths::Paths;
+use crate::schedule::{refresh_if_installed, InstallOutcome};
 use crate::snippet::{alt_text, pair_snippet};
 use crate::ui::Ui;
 
@@ -417,7 +418,17 @@ fn run_sync_inner(
         ));
     }
     if !opts.dry_run {
-        upload(&lock, paths, &cfg, opts, &rendered, &report, ui)?;
+        let upload_result = upload(&lock, paths, &cfg, opts, &rendered, &report, ui);
+        if !opts.non_interactive {
+            match refresh_if_installed(paths) {
+                Ok(true) => ui.ok(InstallOutcome::Updated.message()),
+                Ok(false) => {}
+                Err(error) => stderr.warn(&format!(
+                    "경고: 자동 동기화 시각을 갱신하지 못했습니다. {error}"
+                )),
+            }
+        }
+        upload_result?;
     }
     Ok(())
 }

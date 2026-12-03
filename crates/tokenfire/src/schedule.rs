@@ -1,13 +1,39 @@
-//! macOS launchd 매일 04:00 자동 동기화 등록이다.
+//! launchd에 하루 네 번 자동 동기화를 등록한다.
 
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::{fs, io};
+
+use chrono::{DateTime, Local, TimeZone};
 
 use crate::gist::gh_path;
 use crate::paths::Paths;
 
 pub const LABEL: &str = "local.tokenfire.sync";
+pub const HOURS: [u32; 4] = [6, 12, 18, 22];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallOutcome {
+    Installed,
+    AlreadyCurrent,
+    Updated,
+}
+
+impl InstallOutcome {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::Installed => "하루 4번(06·12·18·22시) 자동 동기화를 켰습니다.",
+            Self::AlreadyCurrent => "자동 동기화가 이미 켜져 있습니다.",
+            Self::Updated => "자동 동기화 시각을 06·12·18·22시로 바꿨습니다.",
+        }
+    }
+}
+
+pub enum ScheduleStatus {
+    Off,
+    Current,
+    NeedsUpdate,
+}
 
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -24,11 +50,54 @@ pub fn path_env(gh: &Path) -> String {
     format!("{dir}:/usr/bin:/bin")
 }
 
+fn calendar_xml() -> String {
+    use std::fmt::Write;
+
+    let mut xml = String::from("    <key>StartCalendarInterval</key>\n    <array>\n");
+    for hour in HOURS {
+        writeln!(
+            xml,
+            "        <dict>
+            <key>Hour</key>
+            <integer>{hour}</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>"
+        )
+        .unwrap();
+    }
+    xml.push_str("    </array>");
+    xml
+}
+
+/// 주어진 시각보다 엄격히 뒤에 오는 첫 로컬 예약 시각이다.
+pub fn next_run(now: DateTime<Local>) -> DateTime<Local> {
+    let mut date = now.date_naive();
+    loop {
+        let next = HOURS
+            .into_iter()
+            .filter_map(|hour| {
+                let time = Local.from_local_datetime(&date.and_hms_opt(hour, 0, 0).unwrap());
+                time.earliest()
+                    .filter(|time| *time > now)
+                    .or_else(|| time.latest().filter(|time| *time > now))
+            })
+            .min();
+        if let Some(next) = next {
+            return next;
+        }
+        date = date
+            .succ_opt()
+            .expect("다음 실행 날짜를 계산할 수 없습니다.");
+    }
+}
+
 /// launchd 에이전트 plist 본문이다. 경로는 모두 절대 경로여야 한다.
 pub fn plist_xml(exe: &Path, path_env: &str, log: &Path) -> String {
     let exe = xml_escape(&exe.to_string_lossy());
     let log = xml_escape(&log.to_string_lossy());
     let path_env = xml_escape(path_env);
+    let calendar = calendar_xml();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -42,13 +111,7 @@ pub fn plist_xml(exe: &Path, path_env: &str, log: &Path) -> String {
         <string>sync</string>
         <string>--non-interactive</string>
     </array>
-    <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key>
-        <integer>4</integer>
-        <key>Minute</key>
-        <integer>0</integer>
-    </dict>
+{calendar}
     <key>StandardOutPath</key>
     <string>{log}</string>
     <key>StandardErrorPath</key>
@@ -84,18 +147,15 @@ fn domain() -> io::Result<String> {
     Ok(format!("gui/{uid}"))
 }
 
-fn is_loaded(domain: &str) -> bool {
-    Command::new("launchctl")
+fn is_loaded(domain: &str) -> io::Result<bool> {
+    Ok(Command::new("launchctl")
         .args(["print", &format!("{domain}/{LABEL}")])
-        .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+        .output()?
+        .status
+        .success())
 }
 
-fn bootout_if_loaded(domain: &str) -> io::Result<()> {
-    if !is_loaded(domain) {
-        return Ok(());
-    }
+fn bootout(domain: &str) -> io::Result<()> {
     let out = Command::new("launchctl")
         .args(["bootout", &format!("{domain}/{LABEL}")])
         .output()?;
@@ -106,29 +166,10 @@ fn bootout_if_loaded(domain: &str) -> io::Result<()> {
     }
 }
 
-/// plist를 쓰고 launchd에 등록한다. 이미 등록되어 있으면 내리고 다시 올린다.
-pub fn install(paths: &Paths) -> io::Result<PathBuf> {
-    let exe = std::env::current_exe()?.canonicalize()?;
-    let gh = gh_path().ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            "gh를 찾지 못했습니다. GitHub CLI를 먼저 설치해 주세요.",
-        )
-    })?;
-    let logs = paths.home.join("logs");
-    std::fs::create_dir_all(&logs)?;
-    let xml = plist_xml(&exe, &path_env(&gh), &logs.join("sync.log"));
-
-    let plist = plist_path()?;
-    if let Some(dir) = plist.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let domain = domain()?;
-    bootout_if_loaded(&domain)?;
-    std::fs::write(&plist, xml)?;
+fn bootstrap(domain: &str, plist: &Path) -> io::Result<()> {
     let out = Command::new("launchctl")
-        .args(["bootstrap", &domain])
-        .arg(&plist)
+        .args(["bootstrap", domain])
+        .arg(plist)
         .output()?;
     if !out.status.success() {
         return Err(io::Error::other(format!(
@@ -136,14 +177,175 @@ pub fn install(paths: &Paths) -> io::Result<PathBuf> {
             String::from_utf8_lossy(&out.stderr).trim()
         )));
     }
-    Ok(plist)
+    Ok(())
+}
+
+fn expected_plist(logs: &Path) -> io::Result<String> {
+    let exe = std::env::current_exe()?.canonicalize()?;
+    let gh = gh_path().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            "gh를 찾지 못했습니다. GitHub CLI를 먼저 설치해 주세요.",
+        )
+    })?;
+    Ok(plist_xml(&exe, &path_env(&gh), &logs.join("sync.log")))
+}
+
+fn read_plist(plist: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(plist) {
+        Ok(contents) => Ok(Some(contents)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+fn decide(existing: Option<&str>, expected: &str, loaded: bool) -> InstallOutcome {
+    match existing {
+        None => InstallOutcome::Installed,
+        Some(xml) if xml == expected && loaded => InstallOutcome::AlreadyCurrent,
+        Some(_) => InstallOutcome::Updated,
+    }
+}
+
+fn write_plist(plist: &Path, contents: &[u8]) -> io::Result<()> {
+    let temp = plist.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let result = fs::write(&temp, contents).and_then(|()| fs::rename(&temp, plist));
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
+}
+
+fn remove_plist(plist: &Path) -> io::Result<()> {
+    match fs::remove_file(plist) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn reload(
+    plist: &Path,
+    logs: &Path,
+    domain: &str,
+    existing: Option<&[u8]>,
+    expected: &str,
+    loaded: bool,
+) -> io::Result<()> {
+    fs::create_dir_all(logs)?;
+    if let Some(dir) = plist.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    if loaded {
+        bootout(domain)?;
+    }
+    if let Err(error) = write_plist(plist, expected.as_bytes()) {
+        if loaded && existing.is_some() {
+            bootstrap(domain, plist)?;
+        }
+        return Err(error);
+    }
+    if let Err(error) = bootstrap(domain, plist) {
+        let restored = match existing {
+            Some(previous) => write_plist(plist, previous).and_then(|()| {
+                if loaded {
+                    bootstrap(domain, plist)?;
+                }
+                Ok(())
+            }),
+            None => remove_plist(plist),
+        };
+        return match restored {
+            Ok(()) => Err(error),
+            Err(restore_error) => Err(io::Error::other(format!(
+                "{error}\n이전 자동 동기화 설정을 복원하지 못했습니다. {restore_error}"
+            ))),
+        };
+    }
+    Ok(())
+}
+
+/// 새로 등록하거나, 설정이 다르거나 내려가 있으면 다시 등록한다.
+pub fn install(paths: &Paths) -> io::Result<(PathBuf, InstallOutcome)> {
+    let plist = plist_path()?;
+    let existing = read_plist(&plist)?;
+    let logs = paths.home.join("logs");
+    let expected = expected_plist(&logs)?;
+    let domain = domain()?;
+    let loaded = is_loaded(&domain)?;
+    let contents = existing.as_deref().map(String::from_utf8_lossy);
+    let outcome = decide(contents.as_deref(), &expected, loaded);
+    if outcome != InstallOutcome::AlreadyCurrent {
+        reload(
+            &plist,
+            &logs,
+            &domain,
+            existing.as_deref(),
+            &expected,
+            loaded,
+        )?;
+    }
+    Ok((plist, outcome))
+}
+
+/// 기존 plist의 내용이 바뀌었을 때만 다시 등록한다.
+pub fn refresh_if_installed(paths: &Paths) -> io::Result<bool> {
+    let plist = plist_path()?;
+    let Some(existing) = read_plist(&plist)? else {
+        return Ok(false);
+    };
+    let logs = paths.home.join("logs");
+    let expected = expected_plist(&logs)?;
+    if existing == expected.as_bytes() {
+        return Ok(false);
+    }
+    let domain = domain()?;
+    let loaded = is_loaded(&domain)?;
+    reload(&plist, &logs, &domain, Some(&existing), &expected, loaded)?;
+    Ok(true)
+}
+
+/// 설치 시각과 실제 등록 여부를 읽는다.
+pub fn status() -> io::Result<ScheduleStatus> {
+    let Some(existing) = read_plist(&plist_path()?)? else {
+        return Ok(ScheduleStatus::Off);
+    };
+    if !is_loaded(&domain()?)? {
+        return Ok(ScheduleStatus::Off);
+    }
+    if String::from_utf8_lossy(&existing).contains(&calendar_xml()) {
+        Ok(ScheduleStatus::Current)
+    } else {
+        Ok(ScheduleStatus::NeedsUpdate)
+    }
 }
 
 /// launchd에서 내리고 plist 파일을 지운다.
 pub fn uninstall() -> io::Result<()> {
-    bootout_if_loaded(&domain()?)?;
-    match std::fs::remove_file(plist_path()?) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
+    let domain = domain()?;
+    if is_loaded(&domain)? {
+        bootout(&domain)?;
+    }
+    remove_plist(&plist_path()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn install_outcome_from_contents() {
+        assert_eq!(decide(None, "new", false), InstallOutcome::Installed);
+        assert_eq!(decide(None, "new", true), InstallOutcome::Installed);
+        assert_eq!(
+            decide(Some("new"), "new", true),
+            InstallOutcome::AlreadyCurrent
+        );
+        assert_eq!(decide(Some("old"), "new", true), InstallOutcome::Updated);
+        assert_eq!(decide(Some("old"), "new", false), InstallOutcome::Updated);
+    }
+
+    #[test]
+    fn install_reloads_when_unloaded() {
+        assert_eq!(decide(Some("new"), "new", false), InstallOutcome::Updated);
     }
 }

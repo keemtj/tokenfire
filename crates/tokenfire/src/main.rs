@@ -72,7 +72,7 @@ enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// 매일 04:00 자동 동기화를 켜거나 끈다
+    /// 하루 4번(06·12·18·22시) 자동 동기화를 켜거나 끈다
     Schedule {
         #[command(subcommand)]
         action: ScheduleAction,
@@ -179,11 +179,9 @@ fn run(cli: Cli) -> Result<(), String> {
         Command::Schedule {
             action: ScheduleAction::On,
         } => {
-            let plist = schedule::install(&paths).map_err(|e| e.to_string())?;
-            ui.ok(&format!(
-                "매일 04:00 자동 동기화를 켰습니다: {}",
-                plist.display()
-            ));
+            let (_, outcome) = schedule::install(&paths).map_err(|e| e.to_string())?;
+            ui.ok(outcome.message());
+            print_next_run(&ui);
             Ok(())
         }
         Command::Schedule {
@@ -245,7 +243,7 @@ fn status(paths: &Paths, ui: &Ui) -> Result<(), String> {
             ui.line(
                 "아직 동기화한 적이 없습니다. `tokenfire sync --dry-run`으로 먼저 확인해 보세요.",
             );
-            return Ok(());
+            return show_schedule_status(ui);
         }
         Err(e) => return Err(e.to_string()),
     };
@@ -269,7 +267,23 @@ fn status(paths: &Paths, ui: &Ui) -> Result<(), String> {
             "연결 안 됨"
         }
     ));
+    show_schedule_status(ui)
+}
+
+fn show_schedule_status(ui: &Ui) -> Result<(), String> {
+    match schedule::status().map_err(|e| e.to_string())? {
+        schedule::ScheduleStatus::Off => ui.line("자동 동기화: 꺼짐"),
+        schedule::ScheduleStatus::Current => print_next_run(ui),
+        schedule::ScheduleStatus::NeedsUpdate => {
+            ui.line("자동 동기화 시각을 갱신하려면 `tokenfire schedule on`을 실행해 주세요.");
+        }
+    }
     Ok(())
+}
+
+fn print_next_run(ui: &Ui) {
+    let next = schedule::next_run(Local::now());
+    ui.line(&format!("다음 실행: {}", next.format("%H:%M")));
 }
 
 /// 저장된 gist ID로 README 스니펫을 다시 출력한다.
