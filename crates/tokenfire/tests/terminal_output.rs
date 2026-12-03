@@ -183,7 +183,7 @@ fn snippet_decorations_leave_markdown_lines_intact() {
         assert!(lines[0].starts_with("── README 스니펫"));
         assert!(lines[lines.len() - 2].chars().all(|ch| ch == '─'));
         assert_eq!(lines[lines.len() - 1], "복사: tokenfire snippet | pbcopy");
-        assert!(plain.lines().all(|line| line.starts_with("![")));
+        assert!(plain.lines().all(|line| line.starts_with("[![")));
         assert_eq!(plain.lines().collect::<Vec<_>>(), lines[1..lines.len() - 2]);
         let no_color = stdout(env.tty(args, "80", true));
         assert!(!no_color.contains('\x1b'));

@@ -111,16 +111,17 @@ fn theme_snippets_point_to_the_matching_files() {
         (Theme::AchievementCard, "achievement-card"),
     ] {
         let base = "https://gist.githubusercontent.com/someone/abc123/raw";
+        let repo = "https://github.com/keemtj/tokenfire";
         assert_eq!(
             pair_snippet("someone", "abc123", "x", theme.slug()),
             format!(
-                "![x]({base}/{slug}-light.svg#gh-light-mode-only)\n\
-                 ![x]({base}/{slug}-dark.svg#gh-dark-mode-only)\n"
+                "[![x]({base}/{slug}-light.svg#gh-light-mode-only)]({repo})\n\
+                 [![x]({base}/{slug}-dark.svg#gh-dark-mode-only)]({repo})\n"
             )
         );
         assert_eq!(
             dynamic_snippet("someone", "abc123", "x", theme.slug()),
-            format!("![x]({base}/{slug}-dynamic.svg)\n")
+            format!("[![x]({base}/{slug}-dynamic.svg)]({repo})\n")
         );
     }
 }
