@@ -117,6 +117,14 @@ pub struct SyncLock {
     _file: File,
 }
 
+// 다른 스레드가 자식 프로세스를 띄우는 순간(fork 뒤 exec 전)에는 자식도 같은 파일 설명을
+// 잠시 들고 있다. 파일을 닫는 것만으로는 잠금이 바로 풀리지 않으므로 명시적으로 푼다.
+impl Drop for SyncLock {
+    fn drop(&mut self) {
+        let _ = self._file.unlock();
+    }
+}
+
 impl SyncLock {
     pub fn acquire(paths: &Paths) -> Result<SyncLock, SyncError> {
         fs::create_dir_all(&paths.home)?;
