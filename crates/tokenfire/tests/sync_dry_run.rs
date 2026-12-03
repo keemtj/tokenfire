@@ -23,6 +23,14 @@ const CODEX_LOG: &str = concat!(
 const SMALL_STATS: &str = r#"{"lastComputedDate":"2026-11-17","modelUsage":{"claude-opus-5-5":{"inputTokens":1000,"outputTokens":500,"cacheCreationInputTokens":10000,"cacheReadInputTokens":100000}},"dailyModelTokens":[]}"#;
 const BIG_STATS: &str = r#"{"lastComputedDate":"2026-11-17","modelUsage":{"claude-opus-5-5":{"inputTokens":9000000,"outputTokens":5000000,"cacheCreationInputTokens":10000000,"cacheReadInputTokens":100000000}},"dailyModelTokens":[]}"#;
 
+const LEGACY_CODEX_LOG: &str = concat!(
+    r#"{"timestamp":"2026-11-21T08:59:00Z","type":"session_meta","payload":{"id":"source"}}"#,
+    "\n",
+    r#"{"timestamp":"2026-11-21T08:59:01Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":34000000000,"output_tokens":567890123,"total_tokens":34567890123}}}}"#,
+    "\n",
+);
+const CODEX_TURN_OVERLAP: &str = r#"{"timestamp":"2026-11-21T09:00:00.500Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":34000001000,"output_tokens":567890173,"total_tokens":34567891173},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":500,"cache_write_input_tokens":100,"output_tokens":50,"total_tokens":1050}}}}"#;
+
 struct Env {
     dir: tempfile::TempDir,
     paths: Paths,
@@ -274,6 +282,75 @@ fn stats_snapshot_is_imported_once() {
     let first = env.total();
     write(&env.paths.claude_dir.join("stats-cache.json"), BIG_STATS);
     assert_eq!(env.total(), first);
+}
+
+#[test]
+fn sync_preserves_forked_prefix_and_replaces_cached_overlap_in_either_file_order() {
+    let (context, modern) = CODEX_LOG.split_once('\n').unwrap();
+    let prefix = LEGACY_CODEX_LOG.replace("\"source\"", "\"fork\"");
+    let legacy_fork = format!("{prefix}{context}\n{CODEX_TURN_OVERLAP}\n");
+    let mixed_fork = format!("{legacy_fork}{modern}");
+
+    for source_first in [true, false] {
+        let env = Env::new();
+        fs::remove_dir_all(&env.paths.claude_dir).unwrap();
+        let active = env.paths.codex_dir.join("sessions/2026/11/b.jsonl");
+        let archived = env.paths.codex_dir.join("archived_sessions/b.jsonl");
+        let (source, fork) = if source_first {
+            (active, archived)
+        } else {
+            (archived, active)
+        };
+        write(&source, LEGACY_CODEX_LOG);
+        write(&fork, &legacy_fork);
+        assert_eq!(env.total(), 34_567_891_173);
+
+        write(&fork, &mixed_fork);
+        assert_eq!(env.total(), 34_567_891_173, "source_first={source_first}");
+        assert_eq!(env.total(), 34_567_891_173);
+        assert_eq!(
+            fs::read_to_string(env.paths.cache_file())
+                .unwrap()
+                .lines()
+                .count(),
+            2
+        );
+    }
+}
+
+#[test]
+fn sync_adds_legacy_prefix_without_changing_existing_modern_cache_rows() {
+    let env = Env::new();
+    let (_, report) = env.run().unwrap();
+    let old_cache = fs::read_to_string(env.paths.cache_file()).unwrap();
+    let source = env.paths.codex_dir.join("sessions/2026/11/b.jsonl");
+    write(&source, &format!("{LEGACY_CODEX_LOG}{CODEX_LOG}"));
+
+    let (_, mixed_report) = env.run().unwrap();
+    assert_eq!(
+        mixed_report.total_tokens,
+        report.total_tokens + 34_567_890_123
+    );
+    let mixed_cache = fs::read_to_string(env.paths.cache_file()).unwrap();
+    assert_eq!(mixed_cache.lines().count(), old_cache.lines().count() + 1);
+    assert!(old_cache
+        .lines()
+        .all(|line| mixed_cache.lines().any(|row| row == line)));
+
+    let without_prefix = Env::new();
+    let (baseline, report) = without_prefix.run().unwrap();
+    let source = without_prefix
+        .paths
+        .codex_dir
+        .join("sessions/2026/11/b.jsonl");
+    let (context, modern) = CODEX_LOG.split_once('\n').unwrap();
+    write(
+        &source,
+        &format!("{context}\n{CODEX_TURN_OVERLAP}\n{modern}"),
+    );
+    let (mixed, mixed_report) = without_prefix.run().unwrap();
+    assert_eq!(mixed_report.total_tokens, report.total_tokens);
+    assert_eq!(mixed.ledger_json, baseline.ledger_json);
 }
 
 #[test]

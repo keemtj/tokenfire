@@ -228,17 +228,17 @@ tokenfire snippet --theme achievement-card
 tokenfire snippet --dynamic                # one dynamic badge (see below)
 ```
 
-It looks like this. GitHub shows the first line in light mode and the second line in dark mode, and readers can click the badge to open it.
+It looks like this. GitHub shows the first line in light mode and the second line in dark mode, and clicking the badge takes readers to the tokenfire repository.
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)](https://github.com/keemtj/tokenfire)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)](https://github.com/keemtj/tokenfire)
 ```
 
 Prefer the badge that follows the time of day? `tokenfire snippet --dynamic` prints one line instead:
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)](https://github.com/keemtj/tokenfire)
 ```
 
 To switch themes later, replace `scene-card` in the URLs with another theme name. You don't need to sync again.
@@ -389,6 +389,14 @@ flowchart TD
 <br>
 
 > Set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the same variables those tools use.
+
+</details>
+
+<details>
+<summary><strong>My total went up after updating.</strong></summary>
+<br>
+
+> Since 1.2.0, tokenfire also reads older Codex sessions, including the older log format and compressed `.jsonl.zst` files, without counting the same session twice. Your all-time total and level may go up after the first sync. This is expected.
 
 </details>
 

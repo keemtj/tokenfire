@@ -10,15 +10,14 @@ use std::thread;
 use chrono::{DateTime, Days, Local, NaiveDate, Timelike, Utc};
 use tokenfire_core::cache::MessageCache;
 use tokenfire_core::collect::claude::{claude_log_files, parse_claude_file};
-use tokenfire_core::collect::codex::{codex_log_files, parse_codex_file};
-use tokenfire_core::collect::ParseOutcome;
+use tokenfire_core::collect::codex::{codex_log_files, parse_codex_log, read_codex_log};
 use tokenfire_core::ledger::{all_time, build_days, daily_totals, DeviceLedger};
 use tokenfire_core::level::level_for;
 use tokenfire_core::render::badges::{render_badge, BadgeData, Theme};
 use tokenfire_core::render::mascot::Mascot;
 use tokenfire_core::render::{format_commas, Look, Mode, Sky};
 use tokenfire_core::stats::{parse_daily_model_tokens, parse_stats_snapshot, StatsError};
-use tokenfire_core::PARSER_VERSION;
+use tokenfire_core::{Agent, PARSER_VERSION};
 
 use crate::config::Config;
 use crate::gist::{
@@ -346,17 +345,28 @@ fn collect_logs(
     warnings: &mut Vec<String>,
     lang: Lang,
 ) -> (usize, usize) {
-    type Parser = fn(&str) -> ParseOutcome;
-    let sources: [(Vec<PathBuf>, Parser); 2] = [
-        (claude_log_files(&paths.claude_dir), parse_claude_file),
-        (codex_log_files(&paths.codex_dir), parse_codex_file),
+    let sources = [
+        (Agent::ClaudeCode, claude_log_files(&paths.claude_dir)),
+        (Agent::Codex, codex_log_files(&paths.codex_dir)),
     ];
     let (mut files, mut skipped, mut unreadable) = (0, 0, 0);
-    for (list, parse) in sources {
+    let mut superseded = BTreeSet::new();
+    for (agent, list) in sources {
         for file in list {
-            match fs::read_to_string(&file) {
+            let content = match agent {
+                Agent::ClaudeCode => fs::read_to_string(&file),
+                Agent::Codex => read_codex_log(&file),
+            };
+            match content {
                 Ok(content) => {
-                    let outcome = parse(&content);
+                    let outcome = match agent {
+                        Agent::ClaudeCode => parse_claude_file(&content),
+                        Agent::Codex => {
+                            let log = parse_codex_log(&content);
+                            superseded.extend(log.superseded_ids);
+                            log.outcome
+                        }
+                    };
                     skipped += outcome.skipped_lines;
                     for record in outcome.records {
                         cache.upsert(record);
@@ -366,6 +376,10 @@ fn collect_logs(
                 Err(_) => unreadable += 1,
             }
         }
+    }
+    // 분기·압축 복사본의 순서에 관계없이 새 형식 턴과 겹치는 기록만 제거한다.
+    for id in superseded {
+        cache.remove(Agent::Codex, &id);
     }
     if unreadable > 0 {
         warnings.push(i18n::unreadable_logs(lang, unreadable));

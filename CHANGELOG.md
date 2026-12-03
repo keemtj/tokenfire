@@ -6,6 +6,8 @@
 - Install with Rust from crates.io: `cargo install tokenfire`.
 - The scheduled sync keeps working after `brew upgrade`.
 - Each release now ships ready-made macOS binaries (Apple Silicon and Intel).
+- Codex usage that was missed before is now counted: the older log format, compressed `.jsonl.zst` logs, and resumed or copied sessions without double counting. Your total may go up after the first sync.
+- Clicking the badge now opens the tokenfire repository. Run `tokenfire snippet` and replace the snippet in your README to get the link.
 
 ## 1.1.0 (2026-12-03)
 

@@ -228,17 +228,17 @@ tokenfire snippet --theme achievement-card
 tokenfire snippet --dynamic                # 다이나믹 배지 한 장 (아래 참고)
 ```
 
-출력은 아래와 같습니다. GitHub는 라이트 모드에서 첫 줄을, 다크 모드에서 둘째 줄을 보여 주고, 보는 사람이 배지를 누르면 이미지가 열립니다.
+출력은 아래와 같습니다. GitHub는 라이트 모드에서 첫 줄을, 다크 모드에서 둘째 줄을 보여 주고, 보는 사람이 배지를 누르면 tokenfire 저장소로 이동합니다.
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)](https://github.com/keemtj/tokenfire)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)](https://github.com/keemtj/tokenfire)
 ```
 
 시간대를 따라 바뀌는 배지가 좋다면 `tokenfire snippet --dynamic`을 실행합니다. 한 줄만 출력합니다.
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dynamic.svg)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<내 아이디>/<gist-id>/raw/scene-card-dynamic.svg)](https://github.com/keemtj/tokenfire)
 ```
 
 나중에 테마를 바꾸려면 URL의 `scene-card`를 다른 테마 이름으로 바꾸면 됩니다. 다시 동기화할 필요는 없습니다.
@@ -389,6 +389,14 @@ flowchart TD
 <br>
 
 > 각 도구가 쓰는 환경 변수인 `CLAUDE_CONFIG_DIR`나 `CODEX_HOME`을 지정합니다.
+
+</details>
+
+<details>
+<summary><strong>업데이트하고 나니 누적 합계가 늘었어요.</strong></summary>
+<br>
+
+> 1.2.0부터는 예전 형식으로 남은 Codex 기록과 `.jsonl.zst`로 압축된 로그도 읽고, 같은 세션은 한 번만 셉니다. 그래서 업데이트 후 첫 동기화에서 누적 합계와 레벨이 오를 수 있으며, 정상적인 동작입니다.
 
 </details>
 

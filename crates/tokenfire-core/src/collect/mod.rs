@@ -18,12 +18,18 @@ pub struct ParseOutcome {
 
 /// `dir` 아래의 모든 `*.jsonl` 파일을 재귀적으로 찾는다. 심볼릭 링크는 따라가지 않는다.
 pub(crate) fn jsonl_files_under(dir: &Path) -> Vec<PathBuf> {
+    log_files_under(dir, |path| {
+        path.extension().is_some_and(|ext| ext == "jsonl")
+    })
+}
+
+pub(crate) fn log_files_under(dir: &Path, accepts: fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    walk(dir, &mut files);
+    walk(dir, accepts, &mut files);
     files
 }
 
-fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
+fn walk(dir: &Path, accepts: fn(&Path) -> bool, files: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -33,8 +39,8 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
         };
         let path = entry.path();
         if file_type.is_dir() {
-            walk(&path, files);
-        } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "jsonl") {
+            walk(&path, accepts, files);
+        } else if file_type.is_file() && accepts(&path) {
             files.push(path);
         }
     }

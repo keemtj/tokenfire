@@ -230,17 +230,17 @@ tokenfire snippet --theme achievement-card
 tokenfire snippet --dynamic                # 一個動態徽章(見下方)
 ```
 
-輸出如下。GitHub 在淺色模式下顯示第一行、在深色模式下顯示第二行,訪客點擊徽章即可開啟圖片。
+輸出如下。GitHub 在淺色模式下顯示第一行、在深色模式下顯示第二行,訪客點擊徽章會前往 tokenfire 儲存庫。
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)](https://github.com/keemtj/tokenfire)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)](https://github.com/keemtj/tokenfire)
 ```
 
 想用跟著時段變化的徽章?`tokenfire snippet --dynamic` 只會輸出一行:
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)](https://github.com/keemtj/tokenfire)
 ```
 
 之後想換主題,只要把 URL 中的 `scene-card` 換成其他主題名稱即可,不需要重新同步。
@@ -391,6 +391,14 @@ flowchart TD
 <br>
 
 > 設定各工具本身使用的環境變數 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME`。
+
+</details>
+
+<details>
+<summary><strong>更新後累計總量變多了。</strong></summary>
+<br>
+
+> 從 1.2.0 起，tokenfire 也會讀取舊格式的 Codex 紀錄和壓縮為 `.jsonl.zst` 的日誌，並且同一個工作階段只計算一次。因此更新後第一次同步時，累計總量和等級可能會上升，這是正常現象。
 
 </details>
 

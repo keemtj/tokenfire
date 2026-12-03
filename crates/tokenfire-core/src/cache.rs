@@ -121,6 +121,10 @@ impl MessageCache {
         }
     }
 
+    pub fn remove(&mut self, agent: Agent, message_id: &str) {
+        self.messages.remove(&message_key(agent, message_id));
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &CachedMessage> {
         self.messages.values()
     }

@@ -230,17 +230,17 @@ tokenfire snippet --theme achievement-card
 tokenfire snippet --dynamic                # ダイナミックバッジ 1 つ(下記参照)
 ```
 
-出力は次のようになります。GitHub はライトモードでは 1 行目を、ダークモードでは 2 行目を表示します。読み手はバッジをクリックして画像を開けます。
+出力は次のようになります。GitHub はライトモードでは 1 行目を、ダークモードでは 2 行目を表示します。バッジをクリックすると tokenfire のリポジトリに移動します。
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-light.svg#gh-light-mode-only)](https://github.com/keemtj/tokenfire)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dark.svg#gh-dark-mode-only)](https://github.com/keemtj/tokenfire)
 ```
 
 時間帯に合わせて変わるバッジがよければ、`tokenfire snippet --dynamic` で 1 行だけのスニペットを表示できます。
 
 ```md
-![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)
+[![tokenfire: Lv.5 High Bonfire, 34,567,890,123 tokens burned](https://gist.githubusercontent.com/<you>/<gist-id>/raw/scene-card-dynamic.svg)](https://github.com/keemtj/tokenfire)
 ```
 
 あとでテーマを変えるときは、URL の `scene-card` を別のテーマ名に置き換えるだけです。同期し直す必要はありません。
@@ -391,6 +391,14 @@ flowchart TD
 <br>
 
 > それぞれのツールが使う環境変数 `CLAUDE_CONFIG_DIR` または `CODEX_HOME` を設定します。
+
+</details>
+
+<details>
+<summary><strong>アップデートしたら累計が増えました。</strong></summary>
+<br>
+
+> 1.2.0 からは、古い形式で残っている Codex の記録と `.jsonl.zst` に圧縮されたログも読み込み、同じセッションは一度だけ数えます。そのため、アップデート後の最初の同期で累計とレベルが上がることがありますが、正常な動作です。
 
 </details>
 
