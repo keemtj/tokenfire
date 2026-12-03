@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-03)
 
 - Dynamic badges: every theme also comes as `<theme>-dynamic.svg`, whose sky follows the time of the last sync (dawn 06–12, day 12–18, dusk 18–22, night 22–06). `tokenfire snippet --dynamic` prints one.
 - Light badges now use a day sky, so light and dark are easy to tell apart.
@@ -10,6 +10,8 @@
 - `tokenfire snippet` prints two Markdown image lines (`#gh-light-mode-only` and `#gh-dark-mode-only`), so readers can click the badge. Old `<picture>` snippets keep working.
 - CLI messages in Korean and English, chosen from your system language. Set `TOKENFIRE_LANG` to pick one.
 - `profile.json` has a new `sky` field.
+- A new look for the CLI: a mascot and logo header on `sync`, `status` and plain `tokenfire`, and the same style for every command. Plain text with `NO_COLOR` or when piped.
+- The calendar tray on the light scene card is brighter.
 - Fixed: the `SINCE` date on the achievement card could be one day late.
 
 ## 1.0.0 (2026-12-03)
