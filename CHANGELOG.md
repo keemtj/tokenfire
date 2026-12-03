@@ -2,7 +2,7 @@
 
 ## 1.2.0 (2026-12-03)
 
-- Install with Homebrew: `brew install keemtj/tap/tokenfire`. No Rust needed, and the GitHub CLI comes with it. Update with `brew upgrade tokenfire`.
+- Install with Homebrew: `brew install keemtj/tap/tokenfire`. No Rust or Command Line Tools needed, and the GitHub CLI comes with it. Update with `brew upgrade tokenfire`.
 - Install with Rust from crates.io: `cargo install tokenfire`.
 - The scheduled sync keeps working after `brew upgrade`.
 - Each release now ships ready-made macOS binaries (Apple Silicon and Intel).

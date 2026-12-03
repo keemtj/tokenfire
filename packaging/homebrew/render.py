@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""릴리스 버전과 체크섬으로 Homebrew Formula를 만든다."""
+"""릴리스 버전과 체크섬으로 Homebrew Formula를 만든다.
+
+--arm-sha와 --intel-sha는 bottle 파일의 체크섬이고, --source-sha는 태그 소스 압축 파일의 체크섬이다.
+"""
 
 import argparse
 from pathlib import Path
@@ -29,6 +32,7 @@ def repository(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True, type=version)
+    parser.add_argument("--source-sha", required=True, type=sha256)
     parser.add_argument("--arm-sha", required=True, type=sha256)
     parser.add_argument("--intel-sha", required=True, type=sha256)
     parser.add_argument("--repo", default="keemtj/tokenfire", type=repository)

@@ -20,10 +20,15 @@ jobs:
     runs-on: macos-latest
     strategy:
       matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+        include:
+          - target: aarch64-apple-darwin
+            bottle_tag: arm64_big_sur
+          - target: x86_64-apple-darwin
+            bottle_tag: big_sur
     env:
       RUSTUP_TOOLCHAIN: stable
       TARGET: ${{ matrix.target }}
+      BOTTLE_TAG: ${{ matrix.bottle_tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -61,8 +66,18 @@ jobs:
           cp LICENSE-MIT LICENSE-APACHE README.md "$stage/"
           archive="tokenfire-$RELEASE_VERSION-$TARGET.tar.gz"
           COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$stage" tokenfire LICENSE-MIT LICENSE-APACHE README.md
+
+          # Homebrew bottle: Command Line Tools 없이 설치되도록 미리 빌드한 실행 파일을 Cellar 구조로 담는다.
+          keg="$RUNNER_TEMP/bottle-$TARGET/tokenfire/$RELEASE_VERSION"
+          mkdir -p "$keg/bin"
+          install -m 0755 "target/$TARGET/release/tokenfire" "$keg/bin/tokenfire"
+          cp LICENSE-MIT LICENSE-APACHE README.md "$keg/"
+          bottle="tokenfire-$RELEASE_VERSION.$BOTTLE_TAG.bottle.tar.gz"
+          COPYFILE_DISABLE=1 tar -czf "dist/$bottle" -C "$RUNNER_TEMP/bottle-$TARGET" tokenfire
+
           cd dist
           shasum -a 256 "$archive" > "$archive.sha256"
+          shasum -a 256 "$bottle" > "$bottle.sha256"
 
       - uses: actions/upload-artifact@v6
         with:
@@ -93,8 +108,11 @@ jobs:
           tag="$GITHUB_REF_NAME"
           version="${tag#v}"
           assets=()
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            archive="tokenfire-$version-$target.tar.gz"
+          for archive in \
+            "tokenfire-$version-aarch64-apple-darwin.tar.gz" \
+            "tokenfire-$version-x86_64-apple-darwin.tar.gz" \
+            "tokenfire-$version.arm64_big_sur.bottle.tar.gz" \
+            "tokenfire-$version.big_sur.bottle.tar.gz"; do
             (cd dist && sha256sum -c "$archive.sha256")
             assets+=("dist/$archive" "dist/$archive.sha256")
           done
@@ -150,7 +168,8 @@ jobs:
           done
 
   tap:
-    needs: crates
+    # crates.io 배포가 실패해도 Homebrew 설치는 열리도록 release에만 의존한다.
+    needs: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -171,11 +190,15 @@ jobs:
       - name: Formula 갱신
         run: |
           version="${GITHUB_REF_NAME#v}"
-          read -r arm_sha _ < "dist/tokenfire-$version-aarch64-apple-darwin.tar.gz.sha256"
-          read -r intel_sha _ < "dist/tokenfire-$version-x86_64-apple-darwin.tar.gz.sha256"
+          read -r arm_sha _ < "dist/tokenfire-$version.arm64_big_sur.bottle.tar.gz.sha256"
+          read -r intel_sha _ < "dist/tokenfire-$version.big_sur.bottle.tar.gz.sha256"
+          source_sha="$(curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz" \
+            | sha256sum | cut -d' ' -f1)"
           mkdir -p tap/Formula
           python3 source/packaging/homebrew/render.py \
-            --version "$version" --arm-sha "$arm_sha" --intel-sha "$intel_sha" \
+            --version "$version" --source-sha "$source_sha" \
+            --arm-sha "$arm_sha" --intel-sha "$intel_sha" \
             --repo "$GITHUB_REPOSITORY" > tap/Formula/tokenfire.rb
 
           git -C tap add -- Formula/tokenfire.rb
