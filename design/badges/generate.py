@@ -507,9 +507,13 @@ def scene_card(defs, card, mode, sky, data, mascot):
     rect(card, 711, 25, 2, 48, p["coal"][0])
     lettering(card, 720, 25, "STREAK", label)
     lettering(card, 719, 52, f'{data["streak"]:,} DAYS', accent, 2)
-    rect(card, 218, 91, 604, 122, p["coal"][0], 6)
-    rect(card, 219, 92, 602, 120, p["tray"], 5)
-    calendar(card, data, 270, 120, 10, 8, p["coal"], p["key"], p["chalk"])
+    tray = SCENE["light_calendar_tray"] if mode == "light" else dict(
+        background=p["tray"], border=p["coal"][0], label=p["key"],
+        more=p["chalk"], embers=p["coal"],
+    )
+    rect(card, 218, 91, 604, 122, tray["border"], 6)
+    rect(card, 219, 92, 602, 120, tray["background"], 5)
+    calendar(card, data, 270, 120, 10, 8, tray["embers"], tray["label"], tray["more"])
     login_signature(card, data.get("login"), (822, 221), 1, 40, p["key"])
 
 

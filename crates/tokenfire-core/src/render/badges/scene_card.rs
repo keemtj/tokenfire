@@ -10,19 +10,30 @@ use super::super::{
     Look, Mode, Sky,
 };
 use super::svg::{animate, group, lettering, login_signature, raster, rect, text_width, Element};
-use super::{colors, level_label, BadgeColors, BadgeData, MAX_LEVEL};
+use super::{colors, level_label, BadgeData, MAX_LEVEL};
 
 pub(super) const MONTHS: [&str; 12] = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
 #[derive(Deserialize)]
-struct Scene {
+struct Scene<'a> {
     scale: i32,
     width: i32,
     height: i32,
     palettes: HashMap<String, HashMap<char, String>>,
+    #[serde(borrow)]
+    light_calendar_tray: CalendarTray<'a>,
     layers: Layers,
     anchors: Anchors,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct CalendarTray<'a> {
+    background: &'a str,
+    border: &'a str,
+    label: &'a str,
+    more: &'a str,
+    embers: [&'a str; 5],
 }
 
 #[derive(Deserialize)]
@@ -43,8 +54,8 @@ struct Anchor {
     y: i32,
 }
 
-fn scene() -> &'static Scene {
-    static SCENE: OnceLock<Scene> = OnceLock::new();
+fn scene() -> &'static Scene<'static> {
+    static SCENE: OnceLock<Scene<'static>> = OnceLock::new();
     SCENE.get_or_init(|| {
         serde_json::from_str(include_str!("../../../assets/scene.json"))
             .expect("배경 에셋 형식이 올바르지 않다")
@@ -588,7 +599,7 @@ fn calendar(
     (x, y): (i32, i32),
     step: i32,
     size: i32,
-    colors: &BadgeColors,
+    tray: &CalendarTray<'_>,
 ) {
     const WEEKS: i32 = 52;
     const DAYS: i32 = WEEKS * 7;
@@ -615,7 +626,7 @@ fn calendar(
                 x + col * step,
                 y - 14,
                 MONTHS[day.month0() as usize],
-                colors.key,
+                tray.label,
                 1,
             );
         }
@@ -626,11 +637,11 @@ fn calendar(
             x - 25,
             y + i as i32 * 2 * step + (size - 7).div_euclid(2),
             name,
-            colors.key,
+            tray.label,
             1,
         );
     }
-    let palette = "01234".chars().zip(colors.coal).collect();
+    let palette = "01234".chars().zip(tray.embers).collect();
     for (week, grades) in daily_bins(&values).as_chunks::<7>().0.iter().enumerate() {
         let column = lit_week(parent, x + week as i32 * step, y, week as i32, WEEKS);
         for (weekday, &grade) in grades.iter().enumerate() {
@@ -638,10 +649,10 @@ fn calendar(
         }
     }
     let bottom = y + 6 * step + size + 8;
-    lettering(parent, x, bottom, "DAILY BURN", colors.key, 1);
+    lettering(parent, x, bottom, "DAILY BURN", tray.label, 1);
     let right = x + 51 * step + size;
-    lettering(parent, right - 111, bottom, "LESS", colors.key, 1);
-    for grade in 0..colors.coal.len() {
+    lettering(parent, right - 111, bottom, "LESS", tray.label, 1);
+    for grade in 0..tray.embers.len() {
         ember(
             parent,
             right - 80 + 10 * grade as i32,
@@ -650,7 +661,7 @@ fn calendar(
             &palette,
         );
     }
-    lettering(parent, right - 23, bottom, "MORE", colors.chalk, 1);
+    lettering(parent, right - 23, bottom, "MORE", tray.more, 1);
 }
 
 pub(super) fn total_label(
@@ -721,8 +732,18 @@ pub(super) fn scene_card(
     lettering(card, 720, 25, "STREAK", label, 1);
     let streak = format!("{} DAYS", format_commas(u64::from(data.streak)));
     lettering(card, 719, 52, &streak, accent, 2);
-    rect(card, 218, 91, 604, 122, p.coal[0], 6);
-    rect(card, 219, 92, 602, 120, p.tray, 5);
-    calendar(card, data, (270, 120), 10, 8, &p);
+    let tray = match look.mode {
+        Mode::Light => scene().light_calendar_tray,
+        Mode::Dark => CalendarTray {
+            background: p.tray,
+            border: p.coal[0],
+            label: p.key,
+            more: p.chalk,
+            embers: p.coal,
+        },
+    };
+    rect(card, 218, 91, 604, 122, tray.border, 6);
+    rect(card, 219, 92, 602, 120, tray.background, 5);
+    calendar(card, data, (270, 120), 10, 8, &tray);
     login_signature(card, data.login.as_deref(), (822, 221), 1, 40, p.key);
 }
