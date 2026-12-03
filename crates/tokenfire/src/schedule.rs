@@ -7,6 +7,7 @@ use std::{fs, io};
 use chrono::{DateTime, Local, TimeZone};
 
 use crate::gist::gh_path;
+use crate::i18n::{self, Lang};
 use crate::paths::Paths;
 
 pub const LABEL: &str = "local.tokenfire.sync";
@@ -21,10 +22,14 @@ pub enum InstallOutcome {
 
 impl InstallOutcome {
     pub fn message(self) -> &'static str {
+        self.message_with_lang(Lang::Ko)
+    }
+
+    pub fn message_with_lang(self, lang: Lang) -> &'static str {
         match self {
-            Self::Installed => "하루 4번(06·12·18·22시) 자동 동기화를 켰습니다.",
-            Self::AlreadyCurrent => "자동 동기화가 이미 켜져 있습니다.",
-            Self::Updated => "자동 동기화 시각을 06·12·18·22시로 바꿨습니다.",
+            Self::Installed => i18n::schedule_installed(lang),
+            Self::AlreadyCurrent => i18n::schedule_already_current(lang),
+            Self::Updated => i18n::schedule_updated(lang),
         }
     }
 }
@@ -88,7 +93,7 @@ pub fn next_run(now: DateTime<Local>) -> DateTime<Local> {
         }
         date = date
             .succ_opt()
-            .expect("다음 실행 날짜를 계산할 수 없습니다.");
+            .unwrap_or_else(|| panic!("{}", i18n::next_date_failed(Lang::Ko)));
     }
 }
 
@@ -129,20 +134,20 @@ pub fn plist_xml(exe: &Path, path_env: &str, log: &Path) -> String {
     )
 }
 
-fn plist_path() -> io::Result<PathBuf> {
+fn plist_path(lang: Lang) -> io::Result<PathBuf> {
     dirs::home_dir()
         .map(|h| {
             h.join("Library/LaunchAgents")
                 .join(format!("{LABEL}.plist"))
         })
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "홈 폴더를 찾지 못했습니다."))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, i18n::missing_home(lang)))
 }
 
-fn domain() -> io::Result<String> {
+fn domain(lang: Lang) -> io::Result<String> {
     let out = Command::new("id").arg("-u").output()?;
     let uid = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if !out.status.success() || uid.is_empty() {
-        return Err(io::Error::other("사용자 ID를 확인하지 못했습니다."));
+        return Err(io::Error::other(i18n::missing_user_id(lang)));
     }
     Ok(format!("gui/{uid}"))
 }
@@ -155,39 +160,35 @@ fn is_loaded(domain: &str) -> io::Result<bool> {
         .success())
 }
 
-fn bootout(domain: &str) -> io::Result<()> {
+fn bootout(domain: &str, lang: Lang) -> io::Result<()> {
     let out = Command::new("launchctl")
         .args(["bootout", &format!("{domain}/{LABEL}")])
         .output()?;
     if out.status.success() {
         Ok(())
     } else {
-        Err(io::Error::other("launchctl bootout에 실패했습니다."))
+        Err(io::Error::other(i18n::bootout_failed(lang)))
     }
 }
 
-fn bootstrap(domain: &str, plist: &Path) -> io::Result<()> {
+fn bootstrap(domain: &str, plist: &Path, lang: Lang) -> io::Result<()> {
     let out = Command::new("launchctl")
         .args(["bootstrap", domain])
         .arg(plist)
         .output()?;
     if !out.status.success() {
-        return Err(io::Error::other(format!(
-            "launchctl bootstrap에 실패했습니다: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
+        return Err(io::Error::other(i18n::bootstrap_failed(
+            lang,
+            String::from_utf8_lossy(&out.stderr).trim(),
         )));
     }
     Ok(())
 }
 
-fn expected_plist(logs: &Path) -> io::Result<String> {
+fn expected_plist(logs: &Path, lang: Lang) -> io::Result<String> {
     let exe = std::env::current_exe()?.canonicalize()?;
-    let gh = gh_path().ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            "gh를 찾지 못했습니다. GitHub CLI를 먼저 설치해 주세요.",
-        )
-    })?;
+    let gh = gh_path()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, i18n::schedule_gh_missing(lang)))?;
     Ok(plist_xml(&exe, &path_env(&gh), &logs.join("sync.log")))
 }
 
@@ -230,25 +231,26 @@ fn reload(
     existing: Option<&[u8]>,
     expected: &str,
     loaded: bool,
+    lang: Lang,
 ) -> io::Result<()> {
     fs::create_dir_all(logs)?;
     if let Some(dir) = plist.parent() {
         fs::create_dir_all(dir)?;
     }
     if loaded {
-        bootout(domain)?;
+        bootout(domain, lang)?;
     }
     if let Err(error) = write_plist(plist, expected.as_bytes()) {
         if loaded && existing.is_some() {
-            bootstrap(domain, plist)?;
+            bootstrap(domain, plist, lang)?;
         }
         return Err(error);
     }
-    if let Err(error) = bootstrap(domain, plist) {
+    if let Err(error) = bootstrap(domain, plist, lang) {
         let restored = match existing {
             Some(previous) => write_plist(plist, previous).and_then(|()| {
                 if loaded {
-                    bootstrap(domain, plist)?;
+                    bootstrap(domain, plist, lang)?;
                 }
                 Ok(())
             }),
@@ -256,8 +258,10 @@ fn reload(
         };
         return match restored {
             Ok(()) => Err(error),
-            Err(restore_error) => Err(io::Error::other(format!(
-                "{error}\n이전 자동 동기화 설정을 복원하지 못했습니다. {restore_error}"
+            Err(restore_error) => Err(io::Error::other(i18n::schedule_restore_failed(
+                lang,
+                error,
+                restore_error,
             ))),
         };
     }
@@ -266,11 +270,15 @@ fn reload(
 
 /// 새로 등록하거나, 설정이 다르거나 내려가 있으면 다시 등록한다.
 pub fn install(paths: &Paths) -> io::Result<(PathBuf, InstallOutcome)> {
-    let plist = plist_path()?;
+    install_with_lang(paths, Lang::Ko)
+}
+
+pub fn install_with_lang(paths: &Paths, lang: Lang) -> io::Result<(PathBuf, InstallOutcome)> {
+    let plist = plist_path(lang)?;
     let existing = read_plist(&plist)?;
     let logs = paths.home.join("logs");
-    let expected = expected_plist(&logs)?;
-    let domain = domain()?;
+    let expected = expected_plist(&logs, lang)?;
+    let domain = domain(lang)?;
     let loaded = is_loaded(&domain)?;
     let contents = existing.as_deref().map(String::from_utf8_lossy);
     let outcome = decide(contents.as_deref(), &expected, loaded);
@@ -282,6 +290,7 @@ pub fn install(paths: &Paths) -> io::Result<(PathBuf, InstallOutcome)> {
             existing.as_deref(),
             &expected,
             loaded,
+            lang,
         )?;
     }
     Ok((plist, outcome))
@@ -289,27 +298,43 @@ pub fn install(paths: &Paths) -> io::Result<(PathBuf, InstallOutcome)> {
 
 /// 기존 plist의 내용이 바뀌었을 때만 다시 등록한다.
 pub fn refresh_if_installed(paths: &Paths) -> io::Result<bool> {
-    let plist = plist_path()?;
+    refresh_with_lang(paths, Lang::Ko)
+}
+
+pub fn refresh_with_lang(paths: &Paths, lang: Lang) -> io::Result<bool> {
+    let plist = plist_path(lang)?;
     let Some(existing) = read_plist(&plist)? else {
         return Ok(false);
     };
     let logs = paths.home.join("logs");
-    let expected = expected_plist(&logs)?;
+    let expected = expected_plist(&logs, lang)?;
     if existing == expected.as_bytes() {
         return Ok(false);
     }
-    let domain = domain()?;
+    let domain = domain(lang)?;
     let loaded = is_loaded(&domain)?;
-    reload(&plist, &logs, &domain, Some(&existing), &expected, loaded)?;
+    reload(
+        &plist,
+        &logs,
+        &domain,
+        Some(&existing),
+        &expected,
+        loaded,
+        lang,
+    )?;
     Ok(true)
 }
 
 /// 설치 시각과 실제 등록 여부를 읽는다.
 pub fn status() -> io::Result<ScheduleStatus> {
-    let Some(existing) = read_plist(&plist_path()?)? else {
+    status_with_lang(Lang::Ko)
+}
+
+pub fn status_with_lang(lang: Lang) -> io::Result<ScheduleStatus> {
+    let Some(existing) = read_plist(&plist_path(lang)?)? else {
         return Ok(ScheduleStatus::Off);
     };
-    if !is_loaded(&domain()?)? {
+    if !is_loaded(&domain(lang)?)? {
         return Ok(ScheduleStatus::Off);
     }
     if String::from_utf8_lossy(&existing).contains(&calendar_xml()) {
@@ -321,11 +346,15 @@ pub fn status() -> io::Result<ScheduleStatus> {
 
 /// launchd에서 내리고 plist 파일을 지운다.
 pub fn uninstall() -> io::Result<()> {
-    let domain = domain()?;
+    uninstall_with_lang(Lang::Ko)
+}
+
+pub fn uninstall_with_lang(lang: Lang) -> io::Result<()> {
+    let domain = domain(lang)?;
     if is_loaded(&domain)? {
-        bootout(&domain)?;
+        bootout(&domain, lang)?;
     }
-    remove_plist(&plist_path()?)
+    remove_plist(&plist_path(lang)?)
 }
 
 #[cfg(test)]

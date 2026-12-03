@@ -59,6 +59,7 @@ impl Env {
     fn cli(&self) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_tokenfire"));
         cmd.env("TOKENFIRE_HOME", &self.paths.home)
+            .env("TOKENFIRE_LANG", "ko")
             .env("CLAUDE_CONFIG_DIR", &self.paths.claude_dir)
             .env("CODEX_HOME", &self.paths.codex_dir)
             .env("GH_CONFIG_DIR", self.dir.path().join("gh"))
@@ -190,6 +191,9 @@ fn dynamic_upgrade_notice_for_older_direct_syncs_with_a_public_gist() {
         );
         if notice {
             cfg.last_version = Some(env!("CARGO_PKG_VERSION").into());
+        }
+        if !scheduled {
+            cfg.lang = Some("ko".into());
         }
         assert_eq!(Config::load_or_init(&env.paths).unwrap(), cfg);
     }

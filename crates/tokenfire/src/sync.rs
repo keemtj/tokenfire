@@ -22,12 +22,13 @@ use tokenfire_core::PARSER_VERSION;
 
 use crate::config::Config;
 use crate::gist::{
-    on_missing_gist, token_from_gh, GistClient, GistError, NextStep, PUBLIC_DESCRIPTION,
+    on_missing_gist, token_from_gh_with_lang, GistClient, GistError, NextStep, PUBLIC_DESCRIPTION,
     SECRET_DESCRIPTION,
 };
+use crate::i18n::{self, Lang};
 use crate::paths::Paths;
-use crate::retry::{with_retry, RETRY_DELAYS};
-use crate::schedule::{refresh_if_installed, InstallOutcome};
+use crate::retry::{with_retry_in, RETRY_DELAYS};
+use crate::schedule::{refresh_with_lang, InstallOutcome};
 use crate::snippet::{alt_text, pair_snippet};
 use crate::ui::Ui;
 
@@ -67,22 +68,27 @@ pub enum SyncError {
     Locked,
     /// gist 업로드를 끝내지 못했다. 로컬 파일은 이미 갱신된 상태다.
     Gist(String),
+    GistRequest(GistError),
+    MissingGist,
+}
+
+impl SyncError {
+    pub fn localized(&self, lang: Lang) -> String {
+        match self {
+            Self::Io(error) => i18n::io_error(lang, error),
+            Self::Json(error) => i18n::json_error(lang, error),
+            Self::Stats(error) => i18n::stats_error(lang, error),
+            Self::Gist(message) => message.clone(),
+            Self::GistRequest(error) => error.localized(lang),
+            Self::MissingGist => i18n::gist_missing_for_schedule(lang).into(),
+            Self::Locked => i18n::sync_locked(lang).into(),
+        }
+    }
 }
 
 impl fmt::Display for SyncError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            SyncError::Io(e) => write!(f, "파일 입출력 오류: {e}"),
-            SyncError::Json(e) => write!(f, "JSON 오류: {e}"),
-            SyncError::Stats(e) => write!(f, "{e}"),
-            SyncError::Gist(message) => write!(f, "{message}"),
-            SyncError::Locked => {
-                write!(
-                    f,
-                    "다른 동기화가 이미 실행 중입니다. 끝난 뒤에 다시 실행해 주세요."
-                )
-            }
-        }
+        f.write_str(&self.localized(Lang::Ko))
     }
 }
 
@@ -153,7 +159,7 @@ pub fn collect_locked(
     cfg: &Config,
     now: DateTime<Local>,
 ) -> Result<(Rendered, SyncReport), SyncError> {
-    run(lock, paths, cfg, now, StatsImport::Auto)
+    run(lock, paths, cfg, now, StatsImport::Auto, config_lang(cfg))
 }
 
 /// 통계 스냅샷을 강제로 다시 가져온다.
@@ -173,7 +179,14 @@ pub fn force_import_locked(
     cfg: &Config,
     now: DateTime<Local>,
 ) -> Result<(Rendered, SyncReport), SyncError> {
-    run(lock, paths, cfg, now, StatsImport::Force)
+    run(lock, paths, cfg, now, StatsImport::Force, config_lang(cfg))
+}
+
+fn config_lang(cfg: &Config) -> Lang {
+    cfg.lang
+        .as_deref()
+        .and_then(Lang::from_locale)
+        .unwrap_or(Lang::Ko)
 }
 
 fn run(
@@ -182,11 +195,12 @@ fn run(
     cfg: &Config,
     now: DateTime<Local>,
     import: StatsImport,
+    lang: Lang,
 ) -> Result<(Rendered, SyncReport), SyncError> {
     let mut warnings = Vec::new();
 
     let mut cache = MessageCache::load(&paths.cache_file())?;
-    let (files, skipped_lines) = collect_logs(paths, &mut cache, &mut warnings);
+    let (files, skipped_lines) = collect_logs(paths, &mut cache, &mut warnings, lang);
     cache.save(&paths.cache_file())?;
 
     let ledger_path = paths.ledger_file(&cfg.device_id);
@@ -210,7 +224,7 @@ fn run(
             Ok(snapshot) => Some(snapshot),
             Err(SyncError::Io(e)) if e.kind() == io::ErrorKind::NotFound => None,
             Err(e) => {
-                warnings.push(format!("통계 스냅샷을 가져오지 못했습니다: {e}"));
+                warnings.push(i18n::snapshot_load_failed(lang, e.localized(lang)));
                 None
             }
         },
@@ -321,6 +335,7 @@ fn collect_logs(
     paths: &Paths,
     cache: &mut MessageCache,
     warnings: &mut Vec<String>,
+    lang: Lang,
 ) -> (usize, usize) {
     type Parser = fn(&str) -> ParseOutcome;
     let sources: [(Vec<PathBuf>, Parser); 2] = [
@@ -344,9 +359,7 @@ fn collect_logs(
         }
     }
     if unreadable > 0 {
-        warnings.push(format!(
-            "읽지 못한 로그 파일이 {unreadable}개 있어 건너뛰었습니다."
-        ));
+        warnings.push(i18n::unreadable_logs(lang, unreadable));
     }
     (files, skipped)
 }
@@ -362,20 +375,37 @@ pub fn write_outputs(_lock: &SyncLock, dir: &std::path::Path, r: &Rendered) -> i
 
 /// 동기화 한 번을 실행하고 요약을 `out`에 쓴다.
 pub fn run_sync(paths: &Paths, opts: &SyncOptions) -> Result<(), SyncError> {
-    let (ui, stderr) = if opts.non_interactive {
-        (Ui::stdout().without_style(), Ui::stderr().without_style())
+    let lang = if opts.non_interactive {
+        Config::stored_lang(paths).unwrap_or_else(Lang::system)
     } else {
-        (Ui::stdout(), Ui::stderr())
+        Lang::system()
     };
-    ui.line(&log_start_line(
+    run_sync_with_lang(paths, opts, lang)
+}
+
+pub fn run_sync_with_lang(paths: &Paths, opts: &SyncOptions, lang: Lang) -> Result<(), SyncError> {
+    let ui = Ui::stdout().with_lang(lang);
+    let stderr = Ui::stderr().with_lang(lang);
+    let (ui, stderr) = if opts.non_interactive {
+        (ui.without_style(), stderr.without_style())
+    } else {
+        (ui, stderr)
+    };
+    let log_lang = if opts.non_interactive { Lang::Ko } else { lang };
+    ui.line(&localized_log_start(
+        log_lang,
         opts.now,
         opts.non_interactive,
         opts.dry_run,
     ));
     let result = run_sync_inner(paths, opts, &ui, &stderr);
-    let line = log_end_line(
+    let line = localized_log_end(
+        log_lang,
         Local::now(),
-        result.as_ref().map(|_| ()).map_err(|e| e.to_string()),
+        result
+            .as_ref()
+            .map(|_| ())
+            .map_err(|e| e.localized(log_lang)),
     );
     match &result {
         Ok(()) => ui.line(&line),
@@ -386,24 +416,38 @@ pub fn run_sync(paths: &Paths, opts: &SyncOptions) -> Result<(), SyncError> {
 
 /// 로그 파일에서 실행 시점을 알 수 있도록 시작 줄을 만든다.
 pub fn log_start_line(now: DateTime<Local>, non_interactive: bool, dry_run: bool) -> String {
+    localized_log_start(Lang::Ko, now, non_interactive, dry_run)
+}
+
+fn localized_log_start(
+    lang: Lang,
+    now: DateTime<Local>,
+    non_interactive: bool,
+    dry_run: bool,
+) -> String {
     let mode = if non_interactive {
-        "예약 실행"
+        i18n::sync_scheduled(lang)
     } else {
-        "직접 실행"
+        i18n::sync_direct(lang)
     };
     let dry = if dry_run { ", dry-run" } else { "" };
-    format!(
-        "[{}] 동기화를 시작합니다 ({mode}{dry}).",
-        now.format("%Y-%m-%d %H:%M:%S %:z")
-    )
+    i18n::sync_started(lang, now.format("%Y-%m-%d %H:%M:%S %:z"), mode, dry)
 }
 
 /// 끝 줄이다. 실패하면 이유를 함께 적는다.
 pub fn log_end_line<E: fmt::Display>(now: DateTime<Local>, result: Result<(), E>) -> String {
+    localized_log_end(Lang::Ko, now, result)
+}
+
+fn localized_log_end<E: fmt::Display>(
+    lang: Lang,
+    now: DateTime<Local>,
+    result: Result<(), E>,
+) -> String {
     let stamp = now.format("%Y-%m-%d %H:%M:%S %:z");
     match result {
-        Ok(()) => format!("[{stamp}] 동기화를 완료했습니다."),
-        Err(e) => format!("[{stamp}] 동기화에 실패했습니다: {e}"),
+        Ok(()) => i18n::sync_completed(lang, stamp),
+        Err(error) => i18n::sync_failed(lang, stamp, error),
     }
 }
 
@@ -435,7 +479,7 @@ struct GistSession {
 
 impl GistSession {
     fn connect(opts: &SyncOptions, ui: &Ui) -> Result<Self, GistError> {
-        let client = GistClient::new(token_from_gh()?);
+        let client = GistClient::new(token_from_gh_with_lang(ui.lang())?);
         let login = retry_gist(opts, ui, || client.login());
         Ok(Self { client, login })
     }
@@ -451,11 +495,13 @@ fn retry_gist<T>(
     } else {
         &[]
     };
-    with_retry(delays, thread::sleep, |message| ui.line(&message), op)
-}
-
-fn gist_error(error: GistError) -> SyncError {
-    SyncError::Gist(error.to_string())
+    with_retry_in(
+        ui.lang(),
+        delays,
+        thread::sleep,
+        |message| ui.line(&message),
+        op,
+    )
 }
 
 fn run_sync_inner(
@@ -465,7 +511,9 @@ fn run_sync_inner(
     stderr: &Ui,
 ) -> Result<(), SyncError> {
     let lock = SyncLock::acquire(paths)?;
+    let lang = ui.lang();
     let mut cfg = Config::load_or_init(paths)?;
+    let lang_changed = !opts.non_interactive && cfg.set_lang(lang);
     let mut gist = None;
     let previous_login = cfg.github_login.clone();
     resolve_login(&mut cfg, || {
@@ -481,14 +529,14 @@ fn run_sync_inner(
     if show_dynamic_notice {
         cfg.last_version = Some(env!("CARGO_PKG_VERSION").into());
     }
-    if cfg.github_login != previous_login || show_dynamic_notice {
+    if lang_changed || cfg.github_login != previous_login || show_dynamic_notice {
         cfg.save(paths)?;
     }
     if show_dynamic_notice {
-        ui.line("다이나믹 배지 4장이 공개 gist에 추가로 올라갑니다.");
+        ui.line(i18n::dynamic_notice(lang));
     }
 
-    let outputs = collect_locked(&lock, paths, &cfg, opts.now)?;
+    let outputs = run(&lock, paths, &cfg, opts.now, StatsImport::Auto, lang)?;
     let (rendered, report) = &outputs;
     let out_dir = match (&opts.out_dir, opts.dry_run) {
         (Some(dir), _) => Some(dir.clone()),
@@ -500,23 +548,18 @@ fn run_sync_inner(
     }
     show_report(report, ui, stderr);
     if let Some(dir) = &out_dir {
-        ui.ok(&format!(
-            "카드와 프로필을 {}에 저장했습니다.",
-            dir.display()
-        ));
+        ui.ok(&i18n::outputs_saved(lang, dir.display()));
     }
     if !opts.dry_run {
         let upload_result = gist
             .unwrap_or_else(|| GistSession::connect(opts, ui))
-            .map_err(gist_error)
+            .map_err(SyncError::GistRequest)
             .and_then(|gist| upload(&lock, paths, &mut cfg, opts, &outputs, ui, gist));
         if !opts.non_interactive {
-            match refresh_if_installed(paths) {
-                Ok(true) => ui.ok(InstallOutcome::Updated.message()),
+            match refresh_with_lang(paths, lang) {
+                Ok(true) => ui.ok(InstallOutcome::Updated.message_with_lang(lang)),
                 Ok(false) => {}
-                Err(error) => stderr.warn(&format!(
-                    "경고: 자동 동기화 시각을 갱신하지 못했습니다. {error}"
-                )),
+                Err(error) => stderr.warn(&i18n::schedule_refresh_failed(lang, error)),
             }
         }
         upload_result?;
@@ -526,19 +569,14 @@ fn run_sync_inner(
 
 /// 첫 gist 생성 전에 보여 주는 동의 문구다. 어느 계정에 무엇을 만드는지 밝힌다.
 pub fn consent_text(login: &str) -> String {
-    format!(
-        "GitHub 계정 @{login}에 gist를 만듭니다.\n\
-         1) 배지용 공개 gist: 배지 SVG 16장과 profile.json(마스코트, 레벨, 단계 이름, 누적 전체 토큰, 갱신 시각, 하늘)이 올라가며, 주소를 아는 누구나 볼 수 있습니다.\n\
-         2) 기록 백업용 secret gist: 날짜별·모델별 토큰 수, 기기 ID, UTC 오프셋이 담긴 원장이 올라갑니다. 목록에는 보이지 않지만 주소를 아는 사람은 누구나 읽을 수 있습니다.\n\
-         프롬프트, 응답, 파일 경로, 프로젝트 이름은 올라가지 않습니다."
-    )
+    i18n::consent(Lang::Ko, login)
 }
 
 /// 계정과 공개 범위를 설명하고 `y`를 받았을 때만 true다.
 fn confirm_gists(login: &str, ui: &Ui) -> bool {
-    let consent = consent_text(login);
+    let consent = i18n::consent(ui.lang(), login);
     ui.notice(&consent.lines().collect::<Vec<_>>());
-    ui.prompt_yes_no("gist를 만들까요?")
+    ui.prompt_yes_no(i18n::create_gists_question(ui.lang()))
 }
 
 /// 결과물을 gist에 올린다. 잠금을 쥔 채로만 부를 수 있다.
@@ -551,6 +589,7 @@ fn upload(
     ui: &Ui,
     GistSession { client, login }: GistSession,
 ) -> Result<(), SyncError> {
+    let lang = ui.lang();
     let interactive = !opts.non_interactive;
     if let Ok(login) = &login {
         if cfg.github_login.as_ref() != Some(login) {
@@ -576,27 +615,25 @@ fn upload(
                 cfg.save(paths)?;
                 needs_create = true;
             }
-            Err(e) => return Err(gist_error(e)),
+            Err(e) => return Err(SyncError::GistRequest(e)),
         }
     }
     if needs_create {
         match on_missing_gist(interactive) {
-            NextStep::Abort(reason) => return Err(SyncError::Gist(reason)),
+            NextStep::Abort(_) => return Err(SyncError::MissingGist),
             NextStep::CreateAfterConfirm => {
-                let login = login.map_err(gist_error)?;
+                let login = login.map_err(SyncError::GistRequest)?;
                 if opts.yes {
-                    ui.line(&format!(
-                        "GitHub 계정 @{login}에 공개 gist와 secret gist를 만듭니다."
-                    ));
+                    ui.line(&i18n::creating_gists(lang, &login));
                 } else if !confirm_gists(&login, ui) {
-                    ui.line("gist를 만들지 않았습니다. 로컬 파일만 갱신했습니다.");
+                    ui.line(i18n::declined_gists(lang));
                     return Ok(());
                 }
                 consent_shown = true;
                 let id = retry_gist(opts, ui, || {
                     client.create(true, PUBLIC_DESCRIPTION, &r.public_files)
                 })
-                .map_err(gist_error)?;
+                .map_err(SyncError::GistRequest)?;
                 cfg.public_gist_id = Some(id);
                 cfg.save(paths)?;
                 created_public = true;
@@ -615,20 +652,20 @@ fn upload(
                 cfg.save(paths)?;
                 needs_secret = true;
             }
-            Err(e) => return Err(gist_error(e)),
+            Err(e) => return Err(SyncError::GistRequest(e)),
         }
     }
     if needs_secret {
         match on_missing_gist(interactive) {
-            NextStep::Abort(reason) => return Err(SyncError::Gist(reason)),
+            NextStep::Abort(_) => return Err(SyncError::MissingGist),
             NextStep::CreateAfterConfirm => {
                 if !consent_shown {
-                    ui.line("secret gist를 새로 만듭니다. 날짜별·모델별 토큰 수가 올라가며, 목록에는 보이지 않지만 주소를 아는 사람은 읽을 수 있습니다.");
+                    ui.line(i18n::creating_secret_gist(lang));
                 }
                 let id = retry_gist(opts, ui, || {
                     client.create(false, SECRET_DESCRIPTION, &secret_files)
                 })
-                .map_err(gist_error)?;
+                .map_err(SyncError::GistRequest)?;
                 cfg.secret_gist_id = Some(id);
                 cfg.save(paths)?;
             }
@@ -636,9 +673,9 @@ fn upload(
     }
 
     ui.ok(if created_public {
-        "gist를 만들었습니다."
+        i18n::gist_created(lang)
     } else {
-        "gist를 갱신했습니다."
+        i18n::gist_updated(lang)
     });
     if created_public {
         if let (Some(id), Some(login)) = (&cfg.public_gist_id, &cfg.github_login) {
@@ -648,28 +685,34 @@ fn upload(
                 &format_commas(report.total_tokens),
             );
             ui.snippet(&pair_snippet(login, id, &alt, Theme::SceneCard.slug()));
-            ui.line("다른 테마와 다이나믹 배지: tokenfire snippet --help");
+            ui.line(i18n::more_snippets(lang));
         }
     }
     Ok(())
 }
 
 pub fn print_report(report: &SyncReport) {
-    show_report(report, &Ui::stdout(), &Ui::stderr());
+    print_report_with_lang(report, Lang::Ko);
+}
+
+pub fn print_report_with_lang(report: &SyncReport, lang: Lang) {
+    show_report(
+        report,
+        &Ui::stdout().with_lang(lang),
+        &Ui::stderr().with_lang(lang),
+    );
 }
 
 fn show_report(report: &SyncReport, ui: &Ui, stderr: &Ui) {
-    ui.line(&format!(
-        "Lv.{} ({}), 누적 전체 토큰 {}",
+    let lang = ui.lang();
+    ui.line(&i18n::sync_total(
+        lang,
         report.level,
         report.stage_name,
-        format_commas(report.total_tokens)
+        &format_commas(report.total_tokens),
     ));
-    ui.step(&format!(
-        "읽은 로그 파일 {}개, 건너뛴 줄 {}줄",
-        report.files, report.skipped_lines
-    ));
+    ui.step(&i18n::logs_read(lang, report.files, report.skipped_lines));
     for w in &report.warnings {
-        stderr.warn(&format!("경고: {w}"));
+        stderr.warn(&i18n::warning(lang, w));
     }
 }

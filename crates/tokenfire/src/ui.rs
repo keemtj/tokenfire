@@ -6,6 +6,8 @@ use std::io::{self, IsTerminal, Write};
 use terminal_size::{terminal_size_of, Height, Width};
 use unicode_width::UnicodeWidthStr;
 
+use crate::i18n::Lang;
+
 const DEFAULT_WIDTH: usize = 80;
 
 enum Stream {
@@ -19,6 +21,7 @@ pub struct Ui {
     pub style: bool,
     pub truecolor: bool,
     width: usize,
+    lang: Lang,
 }
 
 pub fn should_style(is_tty: bool, no_color: Option<&str>, term: Option<&str>) -> bool {
@@ -50,7 +53,17 @@ impl Ui {
             style: false,
             truecolor: false,
             width,
+            lang: Lang::default(),
         }
+    }
+
+    pub fn with_lang(mut self, lang: Lang) -> Ui {
+        self.lang = lang;
+        self
+    }
+
+    pub fn lang(&self) -> Lang {
+        self.lang
     }
 
     /// 출력 스트림과 폭을 유지한 채 평문을 사용한다.
@@ -73,6 +86,7 @@ impl Ui {
             style,
             truecolor,
             width,
+            lang: Lang::default(),
         }
     }
 

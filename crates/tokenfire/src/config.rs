@@ -6,6 +6,7 @@ use std::io;
 use serde::{de, Deserialize, Deserializer, Serialize};
 use tokenfire_core::render::mascot::MascotKind;
 
+use crate::i18n::Lang;
 use crate::paths::Paths;
 
 fn default_stats_import() -> bool {
@@ -26,6 +27,8 @@ pub struct Config {
     pub github_login: Option<String>,
     #[serde(default)]
     pub last_version: Option<String>,
+    #[serde(default)]
+    pub lang: Option<String>,
     #[serde(default = "default_stats_import")]
     pub stats_import: bool,
     #[serde(default, deserialize_with = "deserialize_mascot")]
@@ -51,6 +54,7 @@ impl Config {
             secret_gist_id: None,
             github_login: None,
             last_version: None,
+            lang: None,
             stats_import: true,
             mascot: MascotKind::default(),
         };
@@ -62,6 +66,26 @@ impl Config {
 }
 
 impl Config {
+    pub fn stored_lang(paths: &Paths) -> Option<Lang> {
+        #[derive(Deserialize)]
+        struct Language {
+            lang: Option<String>,
+        }
+
+        let data = fs::read(paths.config_file()).ok()?;
+        let saved = serde_json::from_slice::<Language>(&data).ok()?;
+        Lang::from_locale(saved.lang.as_deref()?)
+    }
+
+    pub fn set_lang(&mut self, lang: Lang) -> bool {
+        let code = lang.code();
+        if self.lang.as_deref() == Some(code) {
+            return false;
+        }
+        self.lang = Some(code.to_owned());
+        true
+    }
+
     pub fn save(&self, paths: &Paths) -> io::Result<()> {
         fs::create_dir_all(&paths.home)?;
         let json = serde_json::to_string_pretty(self).map_err(io::Error::from)?;

@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use crate::i18n::{self, Lang};
+
 pub const PUBLIC_DESCRIPTION: &str = "tokenfire badge";
 pub const SECRET_DESCRIPTION: &str = "tokenfire ledger";
 const DEFAULT_GH: &str = "/opt/homebrew/bin/gh";
@@ -30,6 +32,15 @@ pub enum GistError {
 }
 
 impl GistError {
+    pub fn localized(&self, lang: Lang) -> String {
+        match self {
+            Self::NotFound => i18n::gist_not_found(lang).into(),
+            Self::Unauthorized => i18n::gist_unauthorized(lang).into(),
+            Self::Network(error) => i18n::gist_network(lang, error),
+            Self::Other(code, _) => i18n::gist_status(lang, *code),
+        }
+    }
+
     pub fn from_status(code: u16, body: String) -> GistError {
         match code {
             404 => GistError::NotFound,
@@ -41,17 +52,7 @@ impl GistError {
 
 impl fmt::Display for GistError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            GistError::NotFound => write!(f, "gist를 찾을 수 없습니다."),
-            GistError::Unauthorized => {
-                write!(
-                    f,
-                    "GitHub 인증에 실패했습니다. `gh auth login`으로 gist 권한을 확인해 주세요."
-                )
-            }
-            GistError::Network(e) => write!(f, "네트워크 오류: {e}"),
-            GistError::Other(code, _) => write!(f, "GitHub API가 상태 {code}를 돌려주었습니다."),
-        }
+        f.write_str(&self.localized(Lang::Ko))
     }
 }
 
@@ -70,10 +71,7 @@ pub fn on_missing_gist(interactive: bool) -> NextStep {
     if interactive {
         NextStep::CreateAfterConfirm
     } else {
-        NextStep::Abort(
-            "gist가 없거나 삭제되었습니다. 예약 실행에서는 새로 만들지 않으므로, 터미널에서 `tokenfire sync`를 직접 실행해 주세요."
-                .to_string(),
-        )
+        NextStep::Abort(i18n::gist_missing_for_schedule(Lang::Ko).into())
     }
 }
 
@@ -104,7 +102,7 @@ pub fn run_with_timeout(mut cmd: Command, limit: Duration) -> io::Result<Output>
             let _ = child.wait();
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "명령이 제한 시간 안에 끝나지 않았습니다.",
+                i18n::command_timed_out(Lang::Ko),
             ));
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -121,19 +119,16 @@ pub fn run_with_timeout(mut cmd: Command, limit: Duration) -> io::Result<Output>
 }
 
 pub fn token_from_gh() -> Result<String, GistError> {
-    let gh = gh_path().ok_or_else(|| {
-        GistError::Network(
-            "gh를 찾지 못했습니다. GitHub CLI를 설치하고 `gh auth login`을 실행해 주세요.".into(),
-        )
-    })?;
+    token_from_gh_with_lang(Lang::Ko)
+}
+
+pub fn token_from_gh_with_lang(lang: Lang) -> Result<String, GistError> {
+    let gh = gh_path().ok_or_else(|| GistError::Network(i18n::missing_gh(lang).into()))?;
     let mut cmd = Command::new(gh);
     cmd.args(["auth", "token"]);
     let out = run_with_timeout(cmd, GH_TOKEN_TIMEOUT).map_err(|e| {
         if e.kind() == io::ErrorKind::TimedOut {
-            GistError::Network(format!(
-                "`gh auth token`이 {}초 안에 끝나지 않았습니다.",
-                GH_TOKEN_TIMEOUT.as_secs()
-            ))
+            GistError::Network(i18n::token_timed_out(lang, GH_TOKEN_TIMEOUT.as_secs()))
         } else {
             GistError::Network(e.to_string())
         }

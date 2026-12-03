@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod gist;
+pub mod i18n;
 pub mod paths;
 pub mod retry;
 pub mod schedule;

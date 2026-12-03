@@ -19,6 +19,7 @@ fn cli_refuses_a_second_sync_while_locked() {
     let held = SyncLock::acquire(&paths).unwrap();
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_tokenfire"))
         .args(["sync", "--dry-run"])
+        .env("TOKENFIRE_LANG", "ko")
         .env("TOKENFIRE_HOME", &paths.home)
         .env("CLAUDE_CONFIG_DIR", &paths.claude_dir)
         .env("CODEX_HOME", &paths.codex_dir)

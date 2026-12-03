@@ -29,7 +29,7 @@ fn escape_alt(alt: &str) -> String {
     escaped
 }
 
-/// 배지의 현재 레벨과 누적 토큰을 담은 대체 텍스트다.
+/// README에 저장되므로 터미널 언어와 관계없이 같은 대체 텍스트를 쓴다.
 pub fn alt_text(level: u8, stage_name: &str, total: &str) -> String {
     format!("tokenfire: Lv.{level} {stage_name}, {total} tokens burned")
 }

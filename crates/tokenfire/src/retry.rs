@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use crate::gist::GistError;
+use crate::i18n::{self, Lang};
 
 pub const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(30),
@@ -13,6 +14,16 @@ pub const RETRY_DELAYS: [Duration; 3] = [
 /// 네트워크 오류일 때만 다음 대기 시간만큼 쉰 뒤 다시 시도한다.
 pub fn with_retry<T>(
     delays: &[Duration],
+    sleep: impl FnMut(Duration),
+    log: impl FnMut(String),
+    op: impl FnMut() -> Result<T, GistError>,
+) -> Result<T, GistError> {
+    with_retry_in(Lang::Ko, delays, sleep, log, op)
+}
+
+pub fn with_retry_in<T>(
+    lang: Lang,
+    delays: &[Duration],
     mut sleep: impl FnMut(Duration),
     mut log: impl FnMut(String),
     mut op: impl FnMut() -> Result<T, GistError>,
@@ -20,11 +31,12 @@ pub fn with_retry<T>(
     for (index, &delay) in delays.iter().enumerate() {
         match op() {
             Err(GistError::Network(error)) => {
-                log(format!(
-                    "네트워크 오류로 {}초 뒤 다시 시도합니다 ({}/{}): {error}",
+                log(i18n::retry(
+                    lang,
                     delay.as_secs(),
                     index + 1,
                     RETRY_DELAYS.len(),
+                    &error,
                 ));
                 sleep(delay);
             }
