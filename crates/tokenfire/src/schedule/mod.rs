@@ -123,7 +123,10 @@ pub fn next_run(now: DateTime<Local>) -> DateTime<Local> {
     }
 }
 
-/// Homebrew(macOS·Linux)의 버전별 Cellar 경로를 업그레이드해도 바뀌지 않는 `opt` 링크로 바꾼다.
+/// 패키지 관리자의 버전별 경로를 업그레이드해도 바뀌지 않는 경로로 바꾼다.
+///
+/// - Homebrew(macOS·Linux): `<prefix>/Cellar/tokenfire/<버전>/bin/tokenfire` → `<prefix>/opt/tokenfire/bin/tokenfire`
+/// - Scoop(Windows): `<root>/apps/tokenfire/<버전>/tokenfire.exe` → `<root>/apps/tokenfire/current/tokenfire.exe`
 fn launch_path(real: &Path) -> PathBuf {
     if real.is_absolute() && real.ends_with("bin/tokenfire") {
         let prefix = real
@@ -133,6 +136,15 @@ fn launch_path(real: &Path) -> PathBuf {
             .and_then(|rack| rack.ancestors().nth(2));
         if let Some(prefix) = prefix {
             return prefix.join("opt/tokenfire/bin/tokenfire");
+        }
+    }
+    if real.is_absolute() && real.file_name().is_some_and(|name| name == "tokenfire.exe") {
+        let app = real
+            .ancestors()
+            .nth(2)
+            .filter(|app| app.ends_with("apps/tokenfire"));
+        if let Some(app) = app {
+            return app.join("current").join("tokenfire.exe");
         }
     }
     real.to_path_buf()
@@ -355,9 +367,16 @@ fn remove_optional(path: &Path) -> io::Result<()> {
     }
 }
 
+/// 지금 실행 중인 tokenfire의 경로다.
+///
+/// macOS·Linux는 Homebrew의 `bin` 링크를 Cellar 경로로 풀어야 `launch_path`가 `opt` 링크로 바꿀 수 있다.
+/// Windows는 `canonicalize`가 `\\?\` 접두사를 붙이므로 그대로 쓴다.
 #[allow(dead_code)]
 fn current_exe() -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?;
+    if cfg!(windows) {
+        return Ok(exe);
+    }
     Ok(exe.canonicalize().unwrap_or(exe))
 }
 
@@ -426,6 +445,8 @@ pub fn uninstall_with_lang(lang: Lang) -> io::Result<()> {
 mod tests {
     use super::*;
 
+    // Homebrew 경로는 Unix 절대 경로라 Windows에서는 절대 경로로 보지 않는다.
+    #[cfg(unix)]
     #[test]
     fn launch_path_homebrew_cellar() {
         for prefix in ["/opt/homebrew", "/usr/local", "/home/linuxbrew/.linuxbrew"] {
@@ -436,6 +457,22 @@ mod tests {
                 prefix.join("opt/tokenfire/bin/tokenfire")
             );
         }
+    }
+
+    #[test]
+    fn launch_path_scoop_current() {
+        let root = if cfg!(windows) {
+            Path::new(r"C:\Users\Kim Lee\scoop")
+        } else {
+            Path::new("/c/Users/Kim Lee/scoop")
+        };
+        let real = root.join("apps/tokenfire/1.3.0/tokenfire.exe");
+        assert_eq!(
+            launch_path(&real),
+            root.join("apps/tokenfire/current/tokenfire.exe")
+        );
+        let other = root.join("apps/other/1.3.0/tokenfire.exe");
+        assert_eq!(launch_path(&other), other);
     }
 
     #[test]
@@ -452,6 +489,8 @@ mod tests {
         }
     }
 
+    // Homebrew 경로는 Unix 절대 경로라 Windows에서는 절대 경로로 보지 않는다.
+    #[cfg(unix)]
     #[test]
     fn plist_stays_current_across_cellar_upgrades() {
         let log = Path::new("/Users/example/.tokenfire/logs/sync.log");
@@ -490,6 +529,8 @@ mod tests {
         assert_eq!(decide(Some("new"), "new", false), InstallOutcome::Updated);
     }
 
+    // Homebrew 경로는 Unix 절대 경로라 Windows에서는 절대 경로로 보지 않는다.
+    #[cfg(unix)]
     #[test]
     fn systemd_service_uses_stable_homebrew_path_and_log() {
         let exe = Path::new("/home/linuxbrew/.linuxbrew/Cellar/tokenfire/1.3.0/bin/tokenfire");
