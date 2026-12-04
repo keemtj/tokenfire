@@ -20,3 +20,47 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo test --workspace --no-fail-fast
       - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  schedule-smoke:
+    # 실제 OS 예약 기능에 등록·확인·해제가 되는지 본다.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOKENFIRE_HOME: ${{ github.workspace }}/.smoke-home
+      TOKENFIRE_LANG: en
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build -p tokenfire
+      - name: schedule on (twice) and check
+        run: |
+          bin=target/debug/tokenfire
+          "$bin" schedule on
+          "$bin" schedule on | tee second.txt
+          grep -q "already enabled" second.txt
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            schtasks //Query //TN tokenfire-sync //XML > task.xml
+            grep -q "sync --non-interactive" task.xml
+          elif systemctl --user show-environment >/dev/null 2>&1; then
+            systemctl --user is-enabled tokenfire-sync.timer
+            cat ~/.config/systemd/user/tokenfire-sync.service
+          else
+            crontab -l | tee cron.txt
+            grep -q "# tokenfire-sync" cron.txt
+          fi
+      - name: schedule off and check
+        run: |
+          bin=target/debug/tokenfire
+          "$bin" schedule off
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            ! schtasks //Query //TN tokenfire-sync
+          else
+            ! systemctl --user is-enabled tokenfire-sync.timer 2>/dev/null
+            ! crontab -l 2>/dev/null | grep -q "# tokenfire-sync"
+          fi
