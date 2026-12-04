@@ -21,7 +21,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/No%20Server-No%20Cost-e8590c?labelColor=333333" alt="No Server, No Cost">
   <a href="https://github.com/keemtj/tokenfire/releases/latest"><img src="https://img.shields.io/github/v/release/keemtj/tokenfire?label=version&color=e8590c&labelColor=333333" alt="Latest version"></a>
-  <a href="https://github.com/keemtj/tokenfire/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/keemtj/tokenfire/ci.yml?branch=main&label=CI&labelColor=333333" alt="CI status"></a>
   <a href="#라이선스"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-666666?labelColor=333333" alt="License: MIT OR Apache-2.0"></a>
   <img src="https://img.shields.io/badge/platform-macOS-666666?labelColor=333333" alt="Platform: macOS">
   <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
