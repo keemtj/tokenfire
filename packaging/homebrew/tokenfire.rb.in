@@ -9,11 +9,12 @@ class Tokenfire < Formula
     root_url "https://github.com/${repo}/releases/download/v${version}"
     sha256 cellar: :any_skip_relocation, arm64_big_sur: "${arm_sha}"
     sha256 cellar: :any_skip_relocation, big_sur:       "${intel_sha}"
+    sha256 cellar: :any_skip_relocation, arm64_linux:   "${linux_arm_sha}"
+    sha256 cellar: :any_skip_relocation, x86_64_linux:  "${linux_intel_sha}"
   end
 
   depends_on "rust" => :build
   depends_on "gh"
-  depends_on :macos
 
   def install
     system "cargo", "install", *std_cargo_args(path: "crates/tokenfire")

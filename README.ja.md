@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/No%20Server-No%20Cost-e8590c?labelColor=333333" alt="No Server, No Cost">
   <a href="https://github.com/keemtj/tokenfire/releases/latest"><img src="https://img.shields.io/github/v/release/keemtj/tokenfire?label=version&color=e8590c&labelColor=333333" alt="Latest version"></a>
   <a href="#ライセンス"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-666666?labelColor=333333" alt="License: MIT OR Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platform-macOS-666666?labelColor=333333" alt="Platform: macOS">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-666666?labelColor=333333" alt="Platform: macOS, Linux, Windows">
   <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
   <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
 </p>
@@ -110,8 +110,8 @@
 ## クイックスタート
 
 ```sh
-# 1. Homebrew でインストール(GitHub CLI も一緒にインストールされます)
-#    Rust を使う場合は、下の「インストール」を参照してください。
+# 1. macOS または Linux では Homebrew でインストール(GitHub CLI も一緒にインストールされます)
+#    Windows の場合や Homebrew がない場合は、下の「インストール」を参照してください。
 brew install keemtj/tap/tokenfire
 
 # 2. gist 権限つきで GitHub にログイン
@@ -123,7 +123,7 @@ tokenfire sync --dry-run
 # 4. gist を作成して README 用スニペットを受け取る
 tokenfire sync
 
-# 5. 1 日 4 回自動更新(macOS)
+# 5. 1 日 4 回自動更新
 tokenfire schedule on
 ```
 
@@ -135,15 +135,17 @@ tokenfire schedule on
 
 | 項目 | 理由 |
 |------|------|
-| **macOS** | 自動同期に launchd を使います。検証済みなのは macOS だけです。 |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | アップロードのたびに `gh` からトークンを受け取り、トークンは保存しません。Homebrew なら一緒にインストールされます。それ以外の方法では自分でインストールします(`brew install gh` または [cli.github.com](https://cli.github.com/))。 |
-| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 使用量ログの読み取り元です。 |
+| **macOS、Linux&nbsp;または&nbsp;Windows** | macOS 11 以降、x86_64 または arm64 の Linux(WSL を含む)、x86_64 の Windows 10/11。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | アップロードのたびに `gh` からトークンを受け取り、トークンは保存しません。Homebrew と Scoop なら一緒にインストールされます。それ以外の方法では自分でインストールします([cli.github.com](https://cli.github.com/))。 |
+| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 使用量ログの読み取り元です。これらが動いている場所に tokenfire をインストールします。WSL の中で使う場合は、tokenfire も WSL の中にインストールします。 |
 
 ### インストール方法を選ぶ
 
 | 方法 | 必要なもの | `gh` も入る | 向いている人 |
 |------|-----------|:-----------:|--------------|
-| [Homebrew](#homebrew推奨)(推奨) | [Homebrew](https://brew.sh/) | はい | ほとんどの人。Rust は不要です。 |
+| [Homebrew](#homebrew推奨)(推奨) | macOS または Linux の [Homebrew](https://brew.sh/) | はい | macOS と Linux のほとんどの人。Rust は不要です。 |
+| [Scoop](#scoopwindows) | Windows の [Scoop](https://scoop.sh/) | はい | Windows(PowerShell、コマンド プロンプト、Git Bash) |
+| [インストールスクリプト](#インストールスクリプトlinux-と-macos) | `curl` | いいえ | Homebrew を使わない Linux |
 | [Cargo](#cargo) | Rust([rustup.rs](https://rustup.rs/)) | いいえ | すでに Rust を使っている人 |
 | [ソースからビルド](#ソースからビルド) | Rust と Git | いいえ | コントリビューター |
 
@@ -151,17 +153,40 @@ tokenfire schedule on
 
 #### Homebrew(推奨)
 
+macOS と Linux(WSL を含む)で使えます。Linux では [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux) が必要です。
+
 ```sh
 brew install keemtj/tap/tokenfire   # インストール(gh も一緒に入ります)
 brew upgrade tokenfire              # アップデート
 brew uninstall tokenfire            # 削除
 ```
 
+#### Scoop(Windows)
+
+PowerShell で実行します。そのあとは PowerShell、コマンド プロンプト、Git Bash のどれでも `tokenfire` が動きます。
+
+```powershell
+scoop bucket add keemtj https://github.com/keemtj/homebrew-tap
+scoop install keemtj/tokenfire      # インストール(gh も一緒に入ります)
+scoop update tokenfire              # アップデート
+scoop uninstall tokenfire           # 削除
+```
+
+#### インストールスクリプト(Linux と macOS)
+
+最新のリリースをダウンロードしてチェックサムを確認し、`tokenfire` を `~/.local/bin` に置きます。アップデートするときは同じ行をもう一度実行します。
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/keemtj/tokenfire/main/install.sh | sh   # インストールまたはアップデート
+rm ~/.local/bin/tokenfire                                                              # 削除
+```
+
+別の場所にインストールするには `TOKENFIRE_INSTALL_DIR` を、バージョンを選ぶには `TOKENFIRE_VERSION=1.3.0` を指定します。`gh` は自分でインストールします([cli.github.com](https://cli.github.com/))。
+
 #### Cargo
 
 ```sh
-cargo install tokenfire             # インストール
-brew install gh                     # または cli.github.com から gh を入手
+cargo install tokenfire             # インストール(そのあと cli.github.com から gh を入手)
 cargo install tokenfire --force     # アップデート
 cargo uninstall tokenfire           # 削除
 ```
@@ -186,7 +211,7 @@ brew install keemtj/tap/tokenfire
 tokenfire schedule on
 ```
 
-どちらが動いているかは `which tokenfire` と `tokenfire --version` で確認できます。
+どちらが動いているかは `which tokenfire`(Windows では `where tokenfire`)と `tokenfire --version` で確認できます。
 
 ### GitHub へのログイン
 
@@ -274,23 +299,24 @@ tokenfire snippet --dynamic                # ダイナミックバッジ 1 つ(�
 tokenfire schedule on
 ```
 
-launchd にジョブを登録し、1 日 4 回、06:00、12:00、18:00、22:00 に `tokenfire sync --non-interactive` を実行します。これはダイナミックバッジの空が変わる時刻です。その時刻に Mac がスリープしていた場合は、復帰したときに実行されます。ネットワークの準備ができていなければ、30 秒後、2 分後、5 分後に再試行します。予約実行は何も質問せず、gist を新しく作ることもありません。既存の gist を更新するだけです。
+これは 1 日 4 回、06:00、12:00、18:00、22:00 に `tokenfire sync --non-interactive` を実行します。これはダイナミックバッジの空が変わる時刻です。その時刻にコンピューターがスリープしていたり電源が切れていたりした場合は、復帰したときに実行されます。ネットワークの準備ができていなければ、30 秒後、2 分後、5 分後に再試行します。予約実行は何も質問せず、gist を新しく作ることもありません。既存の gist を更新するだけです。
+
+| OS | 登録先 | 確認方法 |
+|----|--------|----------|
+| macOS | launchd(`~/Library/LaunchAgents/local.tokenfire.sync.plist`) | `launchctl list \| grep tokenfire` |
+| Linux | systemd のユーザータイマー(`~/.config/systemd/user/tokenfire-sync.timer`)。systemd がない場合は crontab に 1 行追加します。 | `systemctl --user list-timers tokenfire-sync.timer` または `crontab -l` |
+| Windows | タスク スケジューラ(タスク名 `tokenfire-sync`) | `schtasks /Query /TN tokenfire-sync` |
+
+どの OS でも、ログは `~/.tokenfire/logs/sync.log` にあり、次の実行時刻は `tokenfire status` で確認できます。
+
+- **WSL:** systemd が無効になっている環境もあります。その場合、tokenfire は cron がインストールされていれば cron を使います。どちらもなければ、`tokenfire schedule on` が systemd を有効にする方法(`/etc/wsl.conf` の `[boot]` に `systemd=true` を書き、そのあと `wsl --shutdown`)を案内します。WSL は開いている間しか動かないので、閉じていて実行できなかった分は、次に起動したときに実行されます。
+- **Windows:** 予約同期が始まるときに、コンソール ウィンドウが一瞬表示されることがあります。
 
 1.0 から更新しましたか? ターミナルで `tokenfire sync` を一度実行する(または `tokenfire schedule on` をもう一度実行する)と、以前の 04:00 の予約が新しい時刻に移ります。
-
-確認方法:
-
-```sh
-launchctl list | grep tokenfire
-tail ~/.tokenfire/logs/sync.log
-tokenfire status
-```
 
 止めるときは `tokenfire schedule off` を実行します。
 
 **複数のコンピューターを使っている場合は?** 今のところ、1 つのバッジには 1 台分の使用量しか入りません。複数台の使用量を 1 つのバッジにまとめる機能は予定しています。
-
-**Linux や Windows では?** まだ組み込みの自動同期はありません。cron やタスク スケジューラから `tokenfire sync --non-interactive` を実行することはできますが、これらの環境はまだ検証していません。
 
 ## レベル
 
@@ -329,7 +355,7 @@ tokenfire status
 | `tokenfire snippet [--theme <THEME>] [--dynamic]` | README 用スニペットを表示します。テーマ:`scene-card`、`compact`、`kiln-gauge`、`achievement-card`。`--dynamic` を付けると時間帯で変わるバッジを表示します |
 | `tokenfire mascot <tochi\|burnie>` | 次回の同期から使うマスコットを変えます |
 | `tokenfire import-stats --force` | Claude Code の統計スナップショットを取り込み直します(FAQ 参照) |
-| `tokenfire schedule on` / `off` | 自動同期(06:00、12:00、18:00、22:00)をオン・オフします(macOS) |
+| `tokenfire schedule on` / `off` | 自動同期(06:00、12:00、18:00、22:00)をオン・オフします |
 
 ### バッジ gist に置かれるファイル
 
@@ -397,7 +423,7 @@ flowchart TD
 <summary><strong><code>gh</code> が見つからない、または認証に失敗します。</strong></summary>
 <br>
 
-> GitHub CLI をインストールし、`gh auth login --scopes gist` を実行します。tokenfire は `PATH` から `gh` を探し、見つからなければ `/opt/homebrew/bin/gh` を使います。
+> GitHub CLI をインストールし、`gh auth login --scopes gist` を実行します。tokenfire は `PATH` から `gh` を探し、見つからなければ一般的なインストール先(Homebrew、`/usr/bin`、`C:\Program Files\GitHub CLI`、Scoop)を探します。
 
 </details>
 
@@ -429,7 +455,7 @@ flowchart TD
 <summary><strong>CLI のメッセージの言語は変えられますか?</strong></summary>
 <br>
 
-> tokenfire はシステムの言語に合わせて韓国語か英語で表示し、それ以外の言語では英語で表示します。自分で選ぶときは `TOKENFIRE_LANG=en` または `TOKENFIRE_LANG=ko` を設定します。予約実行では、最後に手動で実行したときの言語を使います。バッジは常に英語です。
+> tokenfire はシステムの言語(Linux では `LANG` などの環境変数)に合わせて韓国語か英語で表示し、それ以外の言語では英語で表示します。Windows では、自分で選ばない限り英語で表示します。自分で選ぶときは `TOKENFIRE_LANG=en` または `TOKENFIRE_LANG=ko` を設定します。予約実行では、最後に手動で実行したときの言語を使います。バッジは常に英語です。
 
 </details>
 
@@ -438,6 +464,8 @@ flowchart TD
 ```sh
 tokenfire schedule off
 brew uninstall tokenfire     # Homebrew
+scoop uninstall tokenfire    # Scoop
+rm ~/.local/bin/tokenfire    # インストールスクリプト
 cargo uninstall tokenfire    # Cargo またはソースからビルド
 rm -rf ~/.tokenfire
 ```

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 (2026-12-04)
+
+- Linux support (x86_64 and arm64, WSL included). Install with Homebrew on Linux (`brew install keemtj/tap/tokenfire`) or the install script (`curl -fsSL https://raw.githubusercontent.com/keemtj/tokenfire/main/install.sh | sh`). The Linux binaries are static, so they run on any distribution.
+- Windows support (Windows 10/11, x86_64). Install with Scoop: `scoop bucket add keemtj https://github.com/keemtj/homebrew-tap`, then `scoop install keemtj/tokenfire`. Works in PowerShell, Command Prompt and Git Bash.
+- `tokenfire schedule on` now works on every OS: a systemd user timer on Linux (or a crontab line when systemd is off), and Task Scheduler on Windows. The schedule keeps working after `brew upgrade` and `scoop update`.
+- tokenfire finds `gh` on your `PATH` and in the usual install folders on each OS.
+- Each release now ships Linux and Windows binaries next to the macOS ones.
+
 ## 1.2.0 (2026-12-03)
 
 - Install with Homebrew: `brew install keemtj/tap/tokenfire`. No Rust or Command Line Tools needed, and the GitHub CLI comes with it. Update with `brew upgrade tokenfire`.

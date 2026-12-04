@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/No%20Server-No%20Cost-e8590c?labelColor=333333" alt="No Server, No Cost">
   <a href="https://github.com/keemtj/tokenfire/releases/latest"><img src="https://img.shields.io/github/v/release/keemtj/tokenfire?label=version&color=e8590c&labelColor=333333" alt="Latest version"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-666666?labelColor=333333" alt="License: MIT OR Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platform-macOS-666666?labelColor=333333" alt="Platform: macOS">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-666666?labelColor=333333" alt="Platform: macOS, Linux, Windows">
   <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
   <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
 </p>
@@ -108,8 +108,8 @@ Pick one. **TOCHI** (default) is an orange flame boy. **BURNIE** is a pastel pin
 ## Quick start
 
 ```sh
-# 1. Install with Homebrew (also installs the GitHub CLI)
-#    Using Rust instead? See "Install" below.
+# 1. Install with Homebrew on macOS or Linux (also installs the GitHub CLI)
+#    Windows, or no Homebrew? See "Install" below.
 brew install keemtj/tap/tokenfire
 
 # 2. Log in to GitHub with gist permission
@@ -121,7 +121,7 @@ tokenfire sync --dry-run
 # 4. Create your gists and get a README snippet
 tokenfire sync
 
-# 5. Update four times a day (macOS)
+# 5. Update four times a day
 tokenfire schedule on
 ```
 
@@ -133,15 +133,17 @@ Paste the snippet from step 4 into your profile README. Done.
 
 | What | Why |
 |------|-----|
-| **macOS** | Scheduled sync uses launchd. Only macOS is tested. |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Homebrew installs it for you. With the other methods, install it yourself (`brew install gh` or [cli.github.com](https://cli.github.com/)). |
-| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | The source of your usage logs. |
+| **macOS,&nbsp;Linux or&nbsp;Windows** | macOS 11 or later, Linux on x86_64 or arm64 (WSL included), or Windows 10/11 on x86_64. |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Homebrew and Scoop install it for you. With the other methods, install it yourself ([cli.github.com](https://cli.github.com/)). |
+| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | The source of your usage logs. Install tokenfire where they run. If you use them inside WSL, install tokenfire inside WSL too. |
 
 ### Choose an install method
 
 | Method | You need | Installs `gh` | Good for |
 |--------|----------|:-------------:|----------|
-| [Homebrew](#homebrew-recommended) (recommended) | [Homebrew](https://brew.sh/) | Yes | Most people. No Rust needed. |
+| [Homebrew](#homebrew-recommended) (recommended) | [Homebrew](https://brew.sh/) on macOS or Linux | Yes | Most people on macOS and Linux. No Rust needed. |
+| [Scoop](#scoop-windows) | [Scoop](https://scoop.sh/) on Windows | Yes | Windows (PowerShell, Command Prompt or Git Bash) |
+| [Install script](#install-script-linux-and-macos) | `curl` | No | Linux without Homebrew |
 | [Cargo](#cargo) | Rust ([rustup.rs](https://rustup.rs/)) | No | People who already use Rust |
 | [From source](#from-source) | Rust and Git | No | Contributors |
 
@@ -149,17 +151,40 @@ Use one method only. Each method below lists how to install, update and remove t
 
 #### Homebrew (recommended)
 
+Works on macOS and on Linux (including WSL) with [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux).
+
 ```sh
 brew install keemtj/tap/tokenfire   # install (also installs gh)
 brew upgrade tokenfire              # update
 brew uninstall tokenfire            # remove
 ```
 
+#### Scoop (Windows)
+
+Run in PowerShell. Afterwards `tokenfire` works in PowerShell, Command Prompt and Git Bash.
+
+```powershell
+scoop bucket add keemtj https://github.com/keemtj/homebrew-tap
+scoop install keemtj/tokenfire      # install (also installs gh)
+scoop update tokenfire              # update
+scoop uninstall tokenfire           # remove
+```
+
+#### Install script (Linux and macOS)
+
+Downloads the latest release, checks its checksum and puts `tokenfire` in `~/.local/bin`. Run the same line again to update.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/keemtj/tokenfire/main/install.sh | sh   # install or update
+rm ~/.local/bin/tokenfire                                                              # remove
+```
+
+Set `TOKENFIRE_INSTALL_DIR` to install somewhere else, or `TOKENFIRE_VERSION=1.3.0` to pick a version. Install `gh` yourself ([cli.github.com](https://cli.github.com/)).
+
 #### Cargo
 
 ```sh
-cargo install tokenfire             # install
-brew install gh                     # or get gh from cli.github.com
+cargo install tokenfire             # install (then install gh from cli.github.com)
 cargo install tokenfire --force     # update
 cargo uninstall tokenfire           # remove
 ```
@@ -184,7 +209,7 @@ brew install keemtj/tap/tokenfire
 tokenfire schedule on
 ```
 
-Check which copy runs with `which tokenfire` and `tokenfire --version`.
+Check which copy runs with `which tokenfire` (`where tokenfire` on Windows) and `tokenfire --version`.
 
 ### Log in to GitHub
 
@@ -272,23 +297,24 @@ Tips:
 tokenfire schedule on
 ```
 
-This registers a launchd job that runs `tokenfire sync --non-interactive` four times a day, at 06:00, 12:00, 18:00 and 22:00. These are the times when the dynamic badge's sky changes. If your Mac is asleep at one of those times, launchd runs it when it wakes. If the network is not ready yet, it tries again after 30 seconds, 2 minutes and 5 minutes. A scheduled run never asks questions and never creates gists. It only updates the ones you already have.
+This runs `tokenfire sync --non-interactive` four times a day, at 06:00, 12:00, 18:00 and 22:00. These are the times when the dynamic badge's sky changes. If your computer is asleep or off at one of those times, the run happens when it is back. If the network is not ready yet, it tries again after 30 seconds, 2 minutes and 5 minutes. A scheduled run never asks questions and never creates gists. It only updates the ones you already have.
+
+| OS | Registered with | Check it |
+|----|-----------------|----------|
+| macOS | launchd (`~/Library/LaunchAgents/local.tokenfire.sync.plist`) | `launchctl list \| grep tokenfire` |
+| Linux | systemd user timer (`~/.config/systemd/user/tokenfire-sync.timer`). Without systemd, one line in your crontab. | `systemctl --user list-timers tokenfire-sync.timer` or `crontab -l` |
+| Windows | Task Scheduler (task `tokenfire-sync`) | `schtasks /Query /TN tokenfire-sync` |
+
+On every OS the log is in `~/.tokenfire/logs/sync.log`, and `tokenfire status` shows the next run.
+
+- **WSL:** some setups have systemd turned off. tokenfire then uses cron if it is installed. If neither is available, `tokenfire schedule on` explains how to turn systemd on (`systemd=true` under `[boot]` in `/etc/wsl.conf`, then `wsl --shutdown`). WSL only runs while it is open, so a run missed while it was closed happens the next time it starts.
+- **Windows:** a console window may flash for a moment when a scheduled sync starts.
 
 Updating from 1.0? Run `tokenfire sync` once in a terminal (or `tokenfire schedule on` again). It moves the old 04:00 schedule to the new times.
-
-Check it:
-
-```sh
-launchctl list | grep tokenfire
-tail ~/.tokenfire/logs/sync.log
-tokenfire status
-```
 
 Turn it off with `tokenfire schedule off`.
 
 **Several computers?** Right now one badge comes from one machine. Merging usage from several machines into one badge is planned.
-
-**Linux or Windows?** There is no built-in schedule yet. You can run `tokenfire sync --non-interactive` from cron or Task Scheduler, but these platforms are not tested yet.
 
 ## Levels
 
@@ -327,7 +353,7 @@ The **streak** counts consecutive days with any usage, ending today (or yesterda
 | `tokenfire snippet [--theme <THEME>] [--dynamic]` | Print a README snippet. Themes: `scene-card`, `compact`, `kiln-gauge`, `achievement-card`. `--dynamic` prints the time-of-day badge. |
 | `tokenfire mascot <tochi\|burnie>` | Change the mascot for the next sync |
 | `tokenfire import-stats --force` | Re-import the Claude Code stats snapshot (see FAQ) |
-| `tokenfire schedule on` / `off` | Turn the scheduled sync (06:00, 12:00, 18:00, 22:00) on or off (macOS) |
+| `tokenfire schedule on` / `off` | Turn the scheduled sync (06:00, 12:00, 18:00, 22:00) on or off |
 
 ### Files in the badge gist
 
@@ -395,7 +421,7 @@ flowchart TD
 <summary><strong><code>gh</code> is not found, or authentication fails.</strong></summary>
 <br>
 
-> Install the GitHub CLI and run `gh auth login --scopes gist`. tokenfire looks for `gh` on your `PATH` and then in `/opt/homebrew/bin/gh`.
+> Install the GitHub CLI and run `gh auth login --scopes gist`. tokenfire looks for `gh` on your `PATH` and then in the usual install folders (Homebrew, `/usr/bin`, `C:\Program Files\GitHub CLI`, Scoop).
 
 </details>
 
@@ -427,7 +453,7 @@ flowchart TD
 <summary><strong>Can I change the language of the CLI messages?</strong></summary>
 <br>
 
-> tokenfire prints Korean or English based on your system language, and English for any other language. To choose one yourself, set `TOKENFIRE_LANG=en` or `TOKENFIRE_LANG=ko`. Scheduled runs use the language of your last manual run. Badges are always in English.
+> tokenfire prints Korean or English based on your system language (`LANG` and related variables on Linux), and English for any other language. On Windows it prints English unless you choose. To choose one yourself, set `TOKENFIRE_LANG=en` or `TOKENFIRE_LANG=ko`. Scheduled runs use the language of your last manual run. Badges are always in English.
 
 </details>
 
@@ -436,6 +462,8 @@ flowchart TD
 ```sh
 tokenfire schedule off
 brew uninstall tokenfire     # Homebrew
+scoop uninstall tokenfire    # Scoop
+rm ~/.local/bin/tokenfire    # install script
 cargo uninstall tokenfire    # Cargo or from source
 rm -rf ~/.tokenfire
 ```

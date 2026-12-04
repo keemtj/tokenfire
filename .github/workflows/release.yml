@@ -17,14 +17,25 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
         include:
           - target: aarch64-apple-darwin
+            runner: macos-latest
             bottle_tag: arm64_big_sur
           - target: x86_64-apple-darwin
+            runner: macos-latest
             bottle_tag: big_sur
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            bottle_tag: x86_64_linux
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+            bottle_tag: arm64_linux
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+            bottle_tag: ""
     env:
       RUSTUP_TOOLCHAIN: stable
       TARGET: ${{ matrix.target }}
@@ -52,6 +63,10 @@ jobs:
           fi
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
+      - name: musl 도구 설치
+        if: contains(matrix.target, 'linux-musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
       - name: 빌드 및 압축
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -60,24 +75,36 @@ jobs:
           rustup target add "$TARGET"
           cargo build --release --locked --target "$TARGET" -p tokenfire
 
+          checksum() {
+            if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi
+          }
+
+          mkdir -p dist
           stage="$RUNNER_TEMP/tokenfire-$TARGET"
-          mkdir -p "$stage" dist
-          install -m 0755 "target/$TARGET/release/tokenfire" "$stage/tokenfire"
+          mkdir -p "$stage"
           cp LICENSE-MIT LICENSE-APACHE README.md "$stage/"
-          archive="tokenfire-$RELEASE_VERSION-$TARGET.tar.gz"
-          COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$stage" tokenfire LICENSE-MIT LICENSE-APACHE README.md
 
-          # Homebrew bottle: Command Line Tools 없이 설치되도록 미리 빌드한 실행 파일을 Cellar 구조로 담는다.
-          keg="$RUNNER_TEMP/bottle-$TARGET/tokenfire/$RELEASE_VERSION"
-          mkdir -p "$keg/bin"
-          install -m 0755 "target/$TARGET/release/tokenfire" "$keg/bin/tokenfire"
-          cp LICENSE-MIT LICENSE-APACHE README.md "$keg/"
-          bottle="tokenfire-$RELEASE_VERSION.$BOTTLE_TAG.bottle.tar.gz"
-          COPYFILE_DISABLE=1 tar -czf "dist/$bottle" -C "$RUNNER_TEMP/bottle-$TARGET" tokenfire
+          if [[ "$TARGET" == *windows* ]]; then
+            cp "target/$TARGET/release/tokenfire.exe" "$stage/tokenfire.exe"
+            archive="tokenfire-$RELEASE_VERSION-$TARGET.zip"
+            (cd "$stage" && 7z a -tzip "$GITHUB_WORKSPACE/dist/$archive" tokenfire.exe LICENSE-MIT LICENSE-APACHE README.md >/dev/null)
+          else
+            install -m 0755 "target/$TARGET/release/tokenfire" "$stage/tokenfire"
+            archive="tokenfire-$RELEASE_VERSION-$TARGET.tar.gz"
+            COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$stage" tokenfire LICENSE-MIT LICENSE-APACHE README.md
+          fi
+          (cd dist && checksum "$archive" > "$archive.sha256")
 
-          cd dist
-          shasum -a 256 "$archive" > "$archive.sha256"
-          shasum -a 256 "$bottle" > "$bottle.sha256"
+          if [[ -n "$BOTTLE_TAG" ]]; then
+            # Homebrew bottle: 컴파일러 없이 설치되도록 미리 빌드한 실행 파일을 Cellar 구조로 담는다.
+            keg="$RUNNER_TEMP/bottle-$TARGET/tokenfire/$RELEASE_VERSION"
+            mkdir -p "$keg/bin"
+            install -m 0755 "target/$TARGET/release/tokenfire" "$keg/bin/tokenfire"
+            cp LICENSE-MIT LICENSE-APACHE README.md "$keg/"
+            bottle="tokenfire-$RELEASE_VERSION.$BOTTLE_TAG.bottle.tar.gz"
+            COPYFILE_DISABLE=1 tar -czf "dist/$bottle" -C "$RUNNER_TEMP/bottle-$TARGET" tokenfire
+            (cd dist && checksum "$bottle" > "$bottle.sha256")
+          fi
 
       - uses: actions/upload-artifact@v6
         with:
@@ -111,8 +138,13 @@ jobs:
           for archive in \
             "tokenfire-$version-aarch64-apple-darwin.tar.gz" \
             "tokenfire-$version-x86_64-apple-darwin.tar.gz" \
+            "tokenfire-$version-x86_64-unknown-linux-musl.tar.gz" \
+            "tokenfire-$version-aarch64-unknown-linux-musl.tar.gz" \
+            "tokenfire-$version-x86_64-pc-windows-msvc.zip" \
             "tokenfire-$version.arm64_big_sur.bottle.tar.gz" \
-            "tokenfire-$version.big_sur.bottle.tar.gz"; do
+            "tokenfire-$version.big_sur.bottle.tar.gz" \
+            "tokenfire-$version.x86_64_linux.bottle.tar.gz" \
+            "tokenfire-$version.arm64_linux.bottle.tar.gz"; do
             (cd dist && sha256sum -c "$archive.sha256")
             assets+=("dist/$archive" "dist/$archive.sha256")
           done
@@ -187,23 +219,29 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
 
-      - name: Formula 갱신
+      - name: Formula와 Scoop manifest 갱신
         run: |
           version="${GITHUB_REF_NAME#v}"
-          read -r arm_sha _ < "dist/tokenfire-$version.arm64_big_sur.bottle.tar.gz.sha256"
-          read -r intel_sha _ < "dist/tokenfire-$version.big_sur.bottle.tar.gz.sha256"
+          sha() { read -r value _ < "dist/$1.sha256"; printf '%s' "$value"; }
           source_sha="$(curl --fail --silent --show-error --location --retry 3 \
             "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz" \
             | sha256sum | cut -d' ' -f1)"
-          mkdir -p tap/Formula
+          mkdir -p tap/Formula tap/bucket
           python3 source/packaging/homebrew/render.py \
             --version "$version" --source-sha "$source_sha" \
-            --arm-sha "$arm_sha" --intel-sha "$intel_sha" \
+            --arm-sha "$(sha "tokenfire-$version.arm64_big_sur.bottle.tar.gz")" \
+            --intel-sha "$(sha "tokenfire-$version.big_sur.bottle.tar.gz")" \
+            --linux-arm-sha "$(sha "tokenfire-$version.arm64_linux.bottle.tar.gz")" \
+            --linux-intel-sha "$(sha "tokenfire-$version.x86_64_linux.bottle.tar.gz")" \
             --repo "$GITHUB_REPOSITORY" > tap/Formula/tokenfire.rb
+          python3 source/packaging/scoop/render.py \
+            --version "$version" \
+            --sha "$(sha "tokenfire-$version-x86_64-pc-windows-msvc.zip")" \
+            --repo "$GITHUB_REPOSITORY" > tap/bucket/tokenfire.json
 
-          git -C tap add -- Formula/tokenfire.rb
-          if git -C tap diff --cached --quiet -- Formula/tokenfire.rb; then
-            echo 'Formula가 이미 최신입니다.'
+          git -C tap add -- Formula/tokenfire.rb bucket/tokenfire.json
+          if git -C tap diff --cached --quiet; then
+            echo 'Formula와 manifest가 이미 최신입니다.'
             exit 0
           fi
           git -C tap \

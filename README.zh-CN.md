@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/No%20Server-No%20Cost-e8590c?labelColor=333333" alt="No Server, No Cost">
   <a href="https://github.com/keemtj/tokenfire/releases/latest"><img src="https://img.shields.io/github/v/release/keemtj/tokenfire?label=version&color=e8590c&labelColor=333333" alt="Latest version"></a>
   <a href="#许可证"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-666666?labelColor=333333" alt="License: MIT OR Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platform-macOS-666666?labelColor=333333" alt="Platform: macOS">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-666666?labelColor=333333" alt="Platform: macOS, Linux, Windows">
   <a href="https://github.com/keemtj/tokenfire/stargazers"><img src="https://img.shields.io/github/stars/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub stars"></a>
   <a href="https://github.com/keemtj/tokenfire/forks"><img src="https://img.shields.io/github/forks/keemtj/tokenfire?style=flat&labelColor=333333" alt="GitHub forks"></a>
 </p>
@@ -110,8 +110,8 @@
 ## 快速开始
 
 ```sh
-# 1. 使用 Homebrew 安装(会同时安装 GitHub CLI)
-#    使用 Rust?请看下面的“安装”。
+# 1. 在 macOS 或 Linux 上使用 Homebrew 安装(会同时安装 GitHub CLI)
+#    使用 Windows,或者没有 Homebrew?请看下面的“安装”。
 brew install keemtj/tap/tokenfire
 
 # 2. 以 gist 权限登录 GitHub
@@ -123,7 +123,7 @@ tokenfire sync --dry-run
 # 4. 创建 gist 并获取 README 代码片段
 tokenfire sync
 
-# 5. 每天自动更新四次(macOS)
+# 5. 每天自动更新四次
 tokenfire schedule on
 ```
 
@@ -135,15 +135,17 @@ tokenfire schedule on
 
 | 项目 | 用途 |
 |------|------|
-| **macOS** | 定时同步使用 launchd。目前只在 macOS 上测试过。 |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上传时向 `gh` 获取 token,并且从不保存 token。使用 Homebrew 时会自动安装。使用其他方式时需要自行安装(`brew install gh` 或访问 [cli.github.com](https://cli.github.com/))。 |
-| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 用量日志的来源。 |
+| **macOS、Linux&nbsp;或&nbsp;Windows** | macOS 11 或更高版本,x86_64 或 arm64 的 Linux(包括 WSL),x86_64 的 Windows 10/11。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上传时向 `gh` 获取 token,并且从不保存 token。使用 Homebrew 和 Scoop 时会自动安装。使用其他方式时需要自行安装([cli.github.com](https://cli.github.com/))。 |
+| **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 用量日志的来源。请把 tokenfire 安装在它们运行的地方。如果你在 WSL 中使用它们,也要把 tokenfire 安装在 WSL 中。 |
 
 ### 选择安装方式
 
 | 方式 | 需要 | 自动安装 `gh` | 适合 |
 |------|------|:-------------:|------|
-| [Homebrew](#homebrew推荐)(推荐) | [Homebrew](https://brew.sh/) | 是 | 大多数人。无需 Rust。 |
+| [Homebrew](#homebrew推荐)(推荐) | macOS 或 Linux 上的 [Homebrew](https://brew.sh/) | 是 | macOS 和 Linux 上的大多数人。无需 Rust。 |
+| [Scoop](#scoopwindows) | Windows 上的 [Scoop](https://scoop.sh/) | 是 | Windows(PowerShell、命令提示符或 Git Bash) |
+| [安装脚本](#安装脚本linux-和-macos) | `curl` | 否 | 没有 Homebrew 的 Linux |
 | [Cargo](#cargo) | Rust([rustup.rs](https://rustup.rs/)) | 否 | 已经在用 Rust 的人 |
 | [从源码构建](#从源码构建) | Rust 和 Git | 否 | 贡献者 |
 
@@ -151,17 +153,40 @@ tokenfire schedule on
 
 #### Homebrew(推荐)
 
+适用于 macOS 和 Linux(包括 WSL)。在 Linux 上需要 [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux)。
+
 ```sh
 brew install keemtj/tap/tokenfire   # 安装(同时安装 gh)
 brew upgrade tokenfire              # 更新
 brew uninstall tokenfire            # 卸载
 ```
 
+#### Scoop(Windows)
+
+在 PowerShell 中运行。之后在 PowerShell、命令提示符和 Git Bash 中都可以使用 `tokenfire`。
+
+```powershell
+scoop bucket add keemtj https://github.com/keemtj/homebrew-tap
+scoop install keemtj/tokenfire      # 安装(同时安装 gh)
+scoop update tokenfire              # 更新
+scoop uninstall tokenfire           # 卸载
+```
+
+#### 安装脚本(Linux 和 macOS)
+
+下载最新版本,校验校验和,并把 `tokenfire` 放到 `~/.local/bin`。要更新时,再运行一次同一行命令。
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/keemtj/tokenfire/main/install.sh | sh   # 安装或更新
+rm ~/.local/bin/tokenfire                                                              # 卸载
+```
+
+设置 `TOKENFIRE_INSTALL_DIR` 可以安装到其他位置,设置 `TOKENFIRE_VERSION=1.3.0` 可以指定版本。`gh` 需要自行安装([cli.github.com](https://cli.github.com/))。
+
 #### Cargo
 
 ```sh
-cargo install tokenfire             # 安装
-brew install gh                     # 或从 cli.github.com 获取 gh
+cargo install tokenfire             # 安装(然后从 cli.github.com 安装 gh)
 cargo install tokenfire --force     # 更新
 cargo uninstall tokenfire           # 卸载
 ```
@@ -186,7 +211,7 @@ brew install keemtj/tap/tokenfire
 tokenfire schedule on
 ```
 
-用 `which tokenfire` 和 `tokenfire --version` 可以确认当前运行的是哪一个。
+用 `which tokenfire`(Windows 上用 `where tokenfire`)和 `tokenfire --version` 可以确认当前运行的是哪一个。
 
 ### 登录 GitHub
 
@@ -274,23 +299,24 @@ tokenfire snippet --dynamic                # 一个动态徽章(见下文)
 tokenfire schedule on
 ```
 
-这会在 launchd 中注册一个任务,每天在 06:00、12:00、18:00 和 22:00 运行四次 `tokenfire sync --non-interactive`。这些正是动态徽章的天空切换的时间。如果其中某个时间 Mac 处于睡眠状态,会在唤醒后运行。如果网络还没准备好,会在 30 秒、2 分钟和 5 分钟后重试。定时任务不会询问任何问题,也不会新建 gist,只会更新已有的 gist。
+这会每天在 06:00、12:00、18:00 和 22:00 运行四次 `tokenfire sync --non-interactive`。这些正是动态徽章的天空切换的时间。如果其中某个时间电脑处于睡眠或关机状态,会在恢复后运行。如果网络还没准备好,会在 30 秒、2 分钟和 5 分钟后重试。定时任务不会询问任何问题,也不会新建 gist,只会更新已有的 gist。
+
+| 系统 | 注册方式 | 检查方法 |
+|------|----------|----------|
+| macOS | launchd(`~/Library/LaunchAgents/local.tokenfire.sync.plist`) | `launchctl list \| grep tokenfire` |
+| Linux | systemd 用户定时器(`~/.config/systemd/user/tokenfire-sync.timer`)。没有 systemd 时,在 crontab 中加一行。 | `systemctl --user list-timers tokenfire-sync.timer` 或 `crontab -l` |
+| Windows | 任务计划程序(任务名 `tokenfire-sync`) | `schtasks /Query /TN tokenfire-sync` |
+
+在所有系统上,日志都在 `~/.tokenfire/logs/sync.log`,下一次运行时间可以用 `tokenfire status` 查看。
+
+- **WSL:** 有些环境关闭了 systemd。这时如果装有 cron,tokenfire 会使用 cron。两者都没有时,`tokenfire schedule on` 会说明如何开启 systemd(在 `/etc/wsl.conf` 的 `[boot]` 下写 `systemd=true`,然后运行 `wsl --shutdown`)。WSL 只在打开时才会运行,所以关闭期间错过的运行会在下次启动时补上。
+- **Windows:** 定时同步开始时,控制台窗口可能会闪一下。
 
 从 1.0 升级?在终端中运行一次 `tokenfire sync`(或再次运行 `tokenfire schedule on`),旧的 04:00 定时就会改为新的时间。
-
-检查方法:
-
-```sh
-launchctl list | grep tokenfire
-tail ~/.tokenfire/logs/sync.log
-tokenfire status
-```
 
 关闭时运行 `tokenfire schedule off`。
 
 **有多台电脑?** 目前一个徽章只包含一台电脑的用量。把多台电脑的用量合并到一个徽章的功能正在计划中。
-
-**Linux 或 Windows?** 目前还没有内置的自动同步。你可以用 cron 或任务计划程序运行 `tokenfire sync --non-interactive`,但这些平台尚未经过测试。
 
 ## 等级
 
@@ -329,7 +355,7 @@ tokenfire status
 | `tokenfire snippet [--theme <THEME>] [--dynamic]` | 输出 README 代码片段。主题:`scene-card`、`compact`、`kiln-gauge`、`achievement-card`。`--dynamic` 输出随时段变化的徽章 |
 | `tokenfire mascot <tochi\|burnie>` | 更改下次同步使用的吉祥物 |
 | `tokenfire import-stats --force` | 重新导入 Claude Code 统计快照(见常见问题) |
-| `tokenfire schedule on` / `off` | 开启或关闭定时同步(06:00、12:00、18:00、22:00)(macOS) |
+| `tokenfire schedule on` / `off` | 开启或关闭定时同步(06:00、12:00、18:00、22:00) |
 
 ### 徽章 gist 中的文件
 
@@ -397,7 +423,7 @@ flowchart TD
 <summary><strong>找不到 <code>gh</code>,或认证失败。</strong></summary>
 <br>
 
-> 安装 GitHub CLI 并运行 `gh auth login --scopes gist`。tokenfire 会在 `PATH` 中查找 `gh`,找不到时使用 `/opt/homebrew/bin/gh`。
+> 安装 GitHub CLI 并运行 `gh auth login --scopes gist`。tokenfire 会在 `PATH` 中查找 `gh`,找不到时会查找常见的安装目录(Homebrew、`/usr/bin`、`C:\Program Files\GitHub CLI`、Scoop)。
 
 </details>
 
@@ -429,7 +455,7 @@ flowchart TD
 <summary><strong>可以更改 CLI 消息的语言吗?</strong></summary>
 <br>
 
-> tokenfire 会根据系统语言输出韩语或英语,其他语言则输出英语。想自己指定时,请设置 `TOKENFIRE_LANG=en` 或 `TOKENFIRE_LANG=ko`。定时任务使用上次手动运行时的语言。徽章始终是英文。
+> tokenfire 会根据系统语言(Linux 上是 `LANG` 等相关变量)输出韩语或英语,其他语言则输出英语。在 Windows 上,除非你自己指定,否则输出英语。想自己指定时,请设置 `TOKENFIRE_LANG=en` 或 `TOKENFIRE_LANG=ko`。定时任务使用上次手动运行时的语言。徽章始终是英文。
 
 </details>
 
@@ -438,6 +464,8 @@ flowchart TD
 ```sh
 tokenfire schedule off
 brew uninstall tokenfire     # Homebrew
+scoop uninstall tokenfire    # Scoop
+rm ~/.local/bin/tokenfire    # 安装脚本
 cargo uninstall tokenfire    # Cargo 或从源码构建
 rm -rf ~/.tokenfire
 ```
