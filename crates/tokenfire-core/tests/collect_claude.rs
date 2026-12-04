@@ -71,6 +71,7 @@ fn missing_message_id_falls_back_to_request_id() {
     assert_eq!(out.records[0].message_id, "req_9");
 }
 
+#[cfg(unix)]
 #[test]
 fn walk_terminates_on_symlink_to_parent_and_still_finds_real_files() {
     let dir = tempfile::tempdir().unwrap();

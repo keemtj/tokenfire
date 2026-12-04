@@ -207,6 +207,7 @@ fn skips_truncated_line_and_never_carries_content() {
         .contains("SECRET_PROMPT"));
 }
 
+#[cfg(unix)]
 #[test]
 fn finds_jsonl_under_sessions_and_archived_sessions_without_following_symlinks() {
     let dir = tempfile::tempdir().unwrap();

@@ -126,8 +126,8 @@ messages! {
     import_help: "Claude Code 통계 스냅샷을 다시 가져온다", "Reimport the Claude Code stats snapshot.";
     force_help: "기존 스냅샷을 덮어쓴다", "Overwrite the existing snapshot.";
     schedule_help: "하루 4번(06·12·18·22시) 자동 동기화를 켜거나 끈다", "Turn scheduled sync on or off (06:00, 12:00, 18:00, and 22:00).";
-    schedule_on_help: "launchd에 등록한다", "Register with launchd.";
-    schedule_off_help: "launchd에서 해제한다", "Unregister from launchd.";
+    schedule_on_help: "운영체제 예약 작업에 등록한다", "Register with the system scheduler.";
+    schedule_off_help: "운영체제 예약 작업에서 해제한다", "Unregister from the system scheduler.";
     compare_help: "통계 스냅샷과 로그 합계를 나란히 비교한다", "Compare stats snapshot and log totals side by side.";
 
     error(detail: impl Display = "example"): "오류: {detail}", "Error: {detail}";
@@ -183,6 +183,10 @@ messages! {
     missing_user_id: "사용자 ID를 확인하지 못했습니다.", "Could not determine the user ID.";
     bootout_failed: "launchctl bootout에 실패했습니다.", "launchctl bootout failed.";
     bootstrap_failed(detail: impl Display = "example"): "launchctl bootstrap에 실패했습니다: {detail}", "launchctl bootstrap failed: {detail}";
+    schedule_unsupported: "이 운영체제에서는 자동 동기화를 지원하지 않습니다.", "Scheduled sync is not supported on this operating system.";
+    schedule_no_scheduler: "systemd 사용자 타이머와 cron을 모두 쓸 수 없습니다. WSL이라면 /etc/wsl.conf에 [boot] 아래 systemd=true를 넣고 PowerShell에서 `wsl --shutdown`을 실행한 뒤 다시 시도해 주세요.",
+        "Neither systemd user timers nor cron are available. On WSL, add systemd=true under [boot] in /etc/wsl.conf, run `wsl --shutdown` from PowerShell, then try again.";
+    schedule_command_failed(command: impl Display = "systemctl", detail: impl Display = "example"): "{command} 실행에 실패했습니다: {detail}", "{command} failed: {detail}";
     schedule_gh_missing: "gh를 찾지 못했습니다. GitHub CLI를 먼저 설치해 주세요.", "Could not find gh. Install the GitHub CLI first.";
     schedule_restore_failed(original: impl Display = "example", restore: impl Display = "example"):
         "{original}\n이전 자동 동기화 설정을 복원하지 못했습니다. {restore}", "{original}\nCould not restore the previous sync schedule. {restore}";

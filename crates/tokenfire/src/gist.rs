@@ -13,7 +13,6 @@ use crate::i18n::{self, Lang};
 
 pub const PUBLIC_DESCRIPTION: &str = "tokenfire badge";
 pub const SECRET_DESCRIPTION: &str = "tokenfire ledger";
-const DEFAULT_GH: &str = "/opt/homebrew/bin/gh";
 const API_BASE: &str = "https://api.github.com";
 
 /// 요청 하나가 끝나기까지 기다리는 최대 시간이다.
@@ -75,18 +74,45 @@ pub fn on_missing_gist(interactive: bool) -> NextStep {
     }
 }
 
-/// `gh` 실행 파일 위치다. `which gh`로 찾고, 없으면 Homebrew 기본 경로를 쓴다.
-pub fn gh_path() -> Option<PathBuf> {
-    if let Ok(out) = Command::new("which").arg("gh").output() {
-        if out.status.success() {
-            let found = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if !found.is_empty() {
-                return Some(PathBuf::from(found));
-            }
+/// `gh` 실행 파일 이름이다.
+const GH_EXE: &str = if cfg!(windows) { "gh.exe" } else { "gh" };
+
+/// `PATH`에 없을 때 찾아보는 운영체제별 기본 설치 위치다.
+fn fallback_gh_paths() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        let mut paths = vec![PathBuf::from(r"C:\Program Files\GitHub CLI\gh.exe")];
+        if let Some(home) = dirs::home_dir() {
+            paths.push(home.join(r"scoop\shims\gh.exe"));
         }
+        paths
+    } else if cfg!(target_os = "macos") {
+        vec![
+            PathBuf::from("/opt/homebrew/bin/gh"),
+            PathBuf::from("/usr/local/bin/gh"),
+        ]
+    } else {
+        vec![
+            PathBuf::from("/home/linuxbrew/.linuxbrew/bin/gh"),
+            PathBuf::from("/usr/local/bin/gh"),
+            PathBuf::from("/usr/bin/gh"),
+        ]
     }
-    let fallback = PathBuf::from(DEFAULT_GH);
-    fallback.is_file().then_some(fallback)
+}
+
+/// `path_var`(`PATH` 값)에서 `gh`를 찾고, 없으면 기본 설치 위치 중 있는 것을 쓴다.
+pub fn find_gh(path_var: Option<&std::ffi::OsStr>, fallbacks: &[PathBuf]) -> Option<PathBuf> {
+    path_var
+        .into_iter()
+        .flat_map(std::env::split_paths)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .map(|dir| dir.join(GH_EXE))
+        .chain(fallbacks.iter().cloned())
+        .find(|candidate| candidate.is_file())
+}
+
+/// `gh` 실행 파일 위치다.
+pub fn gh_path() -> Option<PathBuf> {
+    find_gh(std::env::var_os("PATH").as_deref(), &fallback_gh_paths())
 }
 
 /// 명령을 실행하고 `limit` 안에 끝나지 않으면 종료시킨 뒤 `TimedOut` 오류를 돌려준다.

@@ -147,3 +147,25 @@ fn snippet_rejects_an_unknown_theme_before_reading_config() {
     }
     assert!(!temp.path().join("config.json").exists());
 }
+
+#[test]
+fn find_gh_searches_path_then_fallbacks() {
+    use std::path::PathBuf;
+    use tokenfire::gist::find_gh;
+
+    let name = if cfg!(windows) { "gh.exe" } else { "gh" };
+    let empty = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let gh = bin.path().join(name);
+    std::fs::write(&gh, "").unwrap();
+    let path_var = std::env::join_paths([empty.path(), bin.path()]).unwrap();
+
+    assert_eq!(find_gh(Some(&path_var), &[]), Some(gh.clone()));
+    let only_empty = std::env::join_paths([empty.path()]).unwrap();
+    assert_eq!(find_gh(Some(&only_empty), &[]), None);
+    assert_eq!(
+        find_gh(Some(&only_empty), &[empty.path().join(name), gh.clone()]),
+        Some(gh.clone())
+    );
+    assert_eq!(find_gh(None, &[PathBuf::from("/nonexistent/gh")]), None);
+}

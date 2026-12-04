@@ -1,0 +1,4 @@
+# 모든 운영체제에서 줄바꿈을 LF로 고정한다(골든 파일 비교가 줄바꿈 때문에 깨지지 않게).
+* text=auto eol=lf
+*.zst binary
+*.png binary
