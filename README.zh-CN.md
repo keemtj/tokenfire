@@ -110,7 +110,8 @@
 ## 快速开始
 
 ```sh
-# 1. 安装(会同时安装 GitHub CLI)
+# 1. 使用 Homebrew 安装(会同时安装 GitHub CLI)
+#    使用 Rust?请看下面的“安装”。
 brew install keemtj/tap/tokenfire
 
 # 2. 以 gist 权限登录 GitHub
@@ -134,43 +135,58 @@ tokenfire schedule on
 
 | 项目 | 用途 |
 |------|------|
-| **macOS** | 定时同步使用 launchd。手动运行 `tokenfire sync` 在能编译 CLI 的系统上都可以,但目前只在 macOS 上测试过。 |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上传时向 `gh` 获取 token,并且从不保存 token。使用 Homebrew 时会自动安装,否则从 [cli.github.com](https://cli.github.com/) 安装。 |
+| **macOS** | 定时同步使用 launchd。目前只在 macOS 上测试过。 |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 每次上传时向 `gh` 获取 token,并且从不保存 token。使用 Homebrew 时会自动安装。使用其他方式时需要自行安装(`brew install gh` 或访问 [cli.github.com](https://cli.github.com/))。 |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 用量日志的来源。 |
 
-### 安装 CLI
+### 选择安装方式
 
-使用 [Homebrew](https://brew.sh/)(推荐,无需 Rust):
+| 方式 | 需要 | 自动安装 `gh` | 适合 |
+|------|------|:-------------:|------|
+| [Homebrew](#homebrew推荐)(推荐) | [Homebrew](https://brew.sh/) | 是 | 大多数人。无需 Rust。 |
+| [Cargo](#cargo) | Rust([rustup.rs](https://rustup.rs/)) | 否 | 已经在用 Rust 的人 |
+| [从源码构建](#从源码构建) | Rust 和 Git | 否 | 贡献者 |
+
+只使用一种方式。下面按方式列出了安装、更新和卸载的命令。更新之后运行一次 `tokenfire sync`。它会上传新设计的徽章,如果定时有变化也会一并更新。README 代码片段无需改动,可以继续使用。
+
+#### Homebrew(推荐)
 
 ```sh
-brew install keemtj/tap/tokenfire
-tokenfire --version
+brew install keemtj/tap/tokenfire   # 安装(同时安装 gh)
+brew upgrade tokenfire              # 更新
+brew uninstall tokenfire            # 卸载
 ```
 
-使用 Rust(<code>cargo</code>,从 [rustup.rs](https://rustup.rs/) 安装):
+#### Cargo
 
 ```sh
-cargo install tokenfire
+cargo install tokenfire             # 安装
+brew install gh                     # 或从 cli.github.com 获取 gh
+cargo install tokenfire --force     # 更新
+cargo uninstall tokenfire           # 卸载
 ```
 
-也可以克隆仓库后自行编译:
+#### 从源码构建
 
 ```sh
 git clone https://github.com/keemtj/tokenfire.git
 cd tokenfire
-cargo install --path crates/tokenfire
+cargo install --path crates/tokenfire            # 安装
+git pull && cargo install --path crates/tokenfire --force   # 更新
+cargo uninstall tokenfire                        # 卸载
 ```
 
-### 更新
+#### 切换安装方式
+
+先卸载旧的,再用新方式安装,并运行一次 `tokenfire schedule on`,让定时同步指向新安装的版本。例如从 Cargo 切换到 Homebrew:
 
 ```sh
-brew upgrade tokenfire          # Homebrew
-cargo install tokenfire --force # Rust
+cargo uninstall tokenfire
+brew install keemtj/tap/tokenfire
+tokenfire schedule on
 ```
 
-然后运行一次 `tokenfire sync`。它会上传新设计的徽章,如果定时有变化也会一并更新。README 代码片段无需改动,可以继续使用。
-
-从 `cargo` 安装迁移到 Homebrew?先运行 `cargo uninstall tokenfire`,再运行 `brew install keemtj/tap/tokenfire`,并运行一次 `tokenfire schedule on`,让定时同步指向 Homebrew 安装的版本。
+用 `which tokenfire` 和 `tokenfire --version` 可以确认当前运行的是哪一个。
 
 ### 登录 GitHub
 
@@ -421,9 +437,12 @@ flowchart TD
 
 ```sh
 tokenfire schedule off
-brew uninstall tokenfire   # 或:cargo uninstall tokenfire
+brew uninstall tokenfire     # Homebrew
+cargo uninstall tokenfire    # Cargo 或从源码构建
 rm -rf ~/.tokenfire
 ```
+
+只运行你所用方式对应的那一行。
 
 然后在 [gist.github.com](https://gist.github.com/) 删除那两个 gist,并从 README 中移除代码片段。
 

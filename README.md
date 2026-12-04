@@ -108,7 +108,8 @@ Pick one. **TOCHI** (default) is an orange flame boy. **BURNIE** is a pastel pin
 ## Quick start
 
 ```sh
-# 1. Install (also installs the GitHub CLI)
+# 1. Install with Homebrew (also installs the GitHub CLI)
+#    Using Rust instead? See "Install" below.
 brew install keemtj/tap/tokenfire
 
 # 2. Log in to GitHub with gist permission
@@ -132,43 +133,58 @@ Paste the snippet from step 4 into your profile README. Done.
 
 | What | Why |
 |------|-----|
-| **macOS** | Scheduled sync uses launchd. Manual `tokenfire sync` works on any OS where the CLI builds, but only macOS is tested. |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Homebrew installs it for you. Otherwise install it from [cli.github.com](https://cli.github.com/). |
+| **macOS** | Scheduled sync uses launchd. Only macOS is tested. |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | tokenfire asks `gh` for a token each time it uploads. It never stores the token. Homebrew installs it for you. With the other methods, install it yourself (`brew install gh` or [cli.github.com](https://cli.github.com/)). |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | The source of your usage logs. |
 
-### Install the CLI
+### Choose an install method
 
-With [Homebrew](https://brew.sh/) (recommended, no Rust needed):
+| Method | You need | Installs `gh` | Good for |
+|--------|----------|:-------------:|----------|
+| [Homebrew](#homebrew-recommended) (recommended) | [Homebrew](https://brew.sh/) | Yes | Most people. No Rust needed. |
+| [Cargo](#cargo) | Rust ([rustup.rs](https://rustup.rs/)) | No | People who already use Rust |
+| [From source](#from-source) | Rust and Git | No | Contributors |
+
+Use one method only. Each method below lists how to install, update and remove tokenfire. After any update, run `tokenfire sync` once. It uploads badges in the new design and updates the schedule if it changed. Your README snippet keeps working.
+
+#### Homebrew (recommended)
 
 ```sh
-brew install keemtj/tap/tokenfire
-tokenfire --version
+brew install keemtj/tap/tokenfire   # install (also installs gh)
+brew upgrade tokenfire              # update
+brew uninstall tokenfire            # remove
 ```
 
-With Rust (<code>cargo</code>, from [rustup.rs](https://rustup.rs/)):
+#### Cargo
 
 ```sh
-cargo install tokenfire
+cargo install tokenfire             # install
+brew install gh                     # or get gh from cli.github.com
+cargo install tokenfire --force     # update
+cargo uninstall tokenfire           # remove
 ```
 
-Or build from a clone:
+#### From source
 
 ```sh
 git clone https://github.com/keemtj/tokenfire.git
 cd tokenfire
-cargo install --path crates/tokenfire
+cargo install --path crates/tokenfire            # install
+git pull && cargo install --path crates/tokenfire --force   # update
+cargo uninstall tokenfire                        # remove
 ```
 
-### Update
+#### Switching methods
+
+Remove the old copy first, then install the new one and run `tokenfire schedule on` once so the schedule points to the new copy. For example, from Cargo to Homebrew:
 
 ```sh
-brew upgrade tokenfire          # Homebrew
-cargo install tokenfire --force # Rust
+cargo uninstall tokenfire
+brew install keemtj/tap/tokenfire
+tokenfire schedule on
 ```
 
-Then run `tokenfire sync` once. It uploads badges in the new design and updates the schedule if it changed. Your README snippet keeps working.
-
-Moving from a `cargo` install to Homebrew? Run `cargo uninstall tokenfire`, then `brew install keemtj/tap/tokenfire` and `tokenfire schedule on` once, so the schedule points to the Homebrew copy.
+Check which copy runs with `which tokenfire` and `tokenfire --version`.
 
 ### Log in to GitHub
 
@@ -419,9 +435,12 @@ flowchart TD
 
 ```sh
 tokenfire schedule off
-brew uninstall tokenfire   # or: cargo uninstall tokenfire
+brew uninstall tokenfire     # Homebrew
+cargo uninstall tokenfire    # Cargo or from source
 rm -rf ~/.tokenfire
 ```
+
+Run only the line for the method you used.
 
 Then delete the two gists from [gist.github.com](https://gist.github.com/) and remove the snippet from your README.
 

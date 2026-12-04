@@ -108,7 +108,8 @@
 ## 빠른 시작
 
 ```sh
-# 1. 설치 (GitHub CLI도 함께 설치됩니다)
+# 1. Homebrew로 설치 (GitHub CLI도 함께 설치됩니다)
+#    Rust를 쓰시나요? 아래 "설치"를 참고하세요.
 brew install keemtj/tap/tokenfire
 
 # 2. gist 권한으로 GitHub에 로그인
@@ -132,43 +133,58 @@ tokenfire schedule on
 
 | 항목 | 필요한 이유 |
 |------|-----------|
-| **macOS** | 예약 동기화에 launchd를 씁니다. 수동 `tokenfire sync`는 CLI가 빌드되는 OS라면 동작하지만, 현재는 macOS에서만 검증했습니다. |
-| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 업로드할 때마다 `gh`에서 토큰을 받아 쓰고, 토큰을 저장하지 않습니다. Homebrew로 설치하면 함께 설치됩니다. 그 밖의 경우에는 [cli.github.com](https://cli.github.com/)에서 설치합니다. |
+| **macOS** | 예약 동기화에 launchd를 씁니다. 현재는 macOS에서만 검증했습니다. |
+| **GitHub&nbsp;CLI**&nbsp;(<code>gh</code>) | 업로드할 때마다 `gh`에서 토큰을 받아 쓰고, 토큰을 저장하지 않습니다. Homebrew로 설치하면 함께 설치됩니다. 다른 방법으로 설치했다면 직접 설치합니다(`brew install gh` 또는 [cli.github.com](https://cli.github.com/)). |
 | **Claude&nbsp;Code**&nbsp;/&nbsp;**Codex** | 사용량 로그를 읽어 올 대상입니다. |
 
-### CLI 설치
+### 설치 방법 고르기
 
-[Homebrew](https://brew.sh/)로 설치합니다(권장, Rust가 필요 없습니다).
+| 방법 | 필요한 것 | `gh` 설치 | 이런 분께 |
+|------|----------|:---------:|----------|
+| [Homebrew](#homebrew-추천) (권장) | [Homebrew](https://brew.sh/) | 예 | 대부분의 사용자. Rust가 필요 없습니다. |
+| [Cargo](#cargo) | Rust ([rustup.rs](https://rustup.rs/)) | 아니요 | 이미 Rust를 쓰는 분 |
+| [소스에서 빌드](#소스에서-빌드) | Rust와 Git | 아니요 | 기여하려는 분 |
+
+방법은 하나만 씁니다. 아래에 방법별로 설치, 업데이트, 삭제 명령을 모아 두었습니다. 업데이트한 뒤에는 `tokenfire sync`를 한 번 실행합니다. 새 디자인의 배지를 올리고, 예약이 바뀌었다면 함께 갱신합니다. README 스니펫은 그대로 동작합니다.
+
+#### Homebrew (추천)
 
 ```sh
-brew install keemtj/tap/tokenfire
-tokenfire --version
+brew install keemtj/tap/tokenfire   # 설치 (gh도 함께 설치)
+brew upgrade tokenfire              # 업데이트
+brew uninstall tokenfire            # 삭제
 ```
 
-Rust로 설치할 수도 있습니다(<code>cargo</code>, [rustup.rs](https://rustup.rs/)에서 설치).
+#### Cargo
 
 ```sh
-cargo install tokenfire
+cargo install tokenfire             # 설치
+brew install gh                     # 또는 cli.github.com에서 gh 설치
+cargo install tokenfire --force     # 업데이트
+cargo uninstall tokenfire           # 삭제
 ```
 
-저장소를 받아서 빌드할 수도 있습니다.
+#### 소스에서 빌드
 
 ```sh
 git clone https://github.com/keemtj/tokenfire.git
 cd tokenfire
-cargo install --path crates/tokenfire
+cargo install --path crates/tokenfire            # 설치
+git pull && cargo install --path crates/tokenfire --force   # 업데이트
+cargo uninstall tokenfire                        # 삭제
 ```
 
-### 업데이트
+#### 방법 바꾸기
+
+이전에 설치한 것을 먼저 지운 다음 새 방법으로 설치하고, `tokenfire schedule on`을 한 번 실행해 예약이 새로 설치한 tokenfire를 가리키게 합니다. 예를 들어 Cargo에서 Homebrew로 옮기려면 이렇게 합니다.
 
 ```sh
-brew upgrade tokenfire          # Homebrew
-cargo install tokenfire --force # Rust
+cargo uninstall tokenfire
+brew install keemtj/tap/tokenfire
+tokenfire schedule on
 ```
 
-그다음 `tokenfire sync`를 한 번 실행합니다. 새 디자인의 배지를 올리고, 예약이 바뀌었다면 함께 갱신합니다. README 스니펫은 그대로 동작합니다.
-
-`cargo`로 설치했다가 Homebrew로 옮기나요? `cargo uninstall tokenfire`를 실행한 뒤 `brew install keemtj/tap/tokenfire`와 `tokenfire schedule on`을 한 번 실행합니다. 그래야 예약이 Homebrew로 설치한 tokenfire를 가리킵니다.
+어느 쪽이 실행되는지는 `which tokenfire`와 `tokenfire --version`으로 확인합니다.
 
 ### GitHub 로그인
 
@@ -419,9 +435,12 @@ flowchart TD
 
 ```sh
 tokenfire schedule off
-brew uninstall tokenfire   # 또는: cargo uninstall tokenfire
+brew uninstall tokenfire     # Homebrew
+cargo uninstall tokenfire    # Cargo 또는 소스 빌드
 rm -rf ~/.tokenfire
 ```
+
+설치한 방법에 해당하는 줄만 실행합니다.
 
 그다음 [gist.github.com](https://gist.github.com/)에서 gist 두 개를 지우고, README에서 스니펫을 뺍니다.
 
